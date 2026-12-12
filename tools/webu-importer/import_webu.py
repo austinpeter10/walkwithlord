@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Walk with LORD WEBU USFM importer. Dry-run is the default; publishing is never automatic."""
+"""Walk with LORD WEBU USFM importer v4. Dry-run is the default; publishing is never automatic."""
 from __future__ import annotations
 import argparse, csv, hashlib, json, os, re, sys, zipfile
 from collections import Counter, defaultdict
@@ -25,8 +25,12 @@ def extract_strongs(s: str):
                       "attached_word": match.group("word").strip()})
         return match.group("word")
     s = canonical.sub(replace_canonical, s)
-    # Also recognize flattened form found in earlier staging outputs.
-    flattened = re.compile(r'(?P<word>[^\s|]+)\|strong="(?P<identifier>[HG]\d+)"\*')
+    # Also recognize flattened WEBU forms. Some source tokens have no
+    # closing \w* or * marker, e.g. word|strong="H6213" followed by a space.
+    # The identifier belongs to the immediately preceding visible token.
+    flattened = re.compile(
+        r'(?P<word>[^\s|]+)\|strong="(?P<identifier>[HG]\d+)"(?:\\w\*|\*)?'
+    )
     def replace_flat(match):
         found.append({"identifier": match.group("identifier"),
                       "source_token": match.group(0),
@@ -145,6 +149,11 @@ def main():
         for v in b['verses']: all_verses.append({"book_code":b['code'],**v})
         for m in b['markers']: all_markers.append({"book_code":b['code'],**m})
         for a in b['annotations']: all_annotations.append({"book_code":b['code'],**a})
+    # Defensive validation: never accept reader-facing verse text containing
+    # Strong's field fragments that the extractor failed to recognize.
+    strong_residue = sum(1 for v in all_verses if re.search(r'\|strong=', v['verse_text']))
+    if strong_residue:
+        issues.append(f"Unclean reader-facing verse text: {strong_residue} verse records still contain Strong's markup")
     expected=set(BOOK_ORDER); actual={b['code'] for b in parsed if b['code']}
     for c in sorted(expected-actual): issues.append(f"Missing expected source book {c}")
     for c in sorted(actual-expected): issues.append(f"Unexpected source book {c}")
