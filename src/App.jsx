@@ -5,7 +5,7 @@ import {
   Menu, X, Sun, Sparkles, LockKeyhole, LogIn, LogOut, Trash2, Bookmark,
   ChevronRight, ShieldCheck, Cross, CalendarDays, CircleHelp, UserRound,
   CheckCircle2, History, Globe2,
-  Languages, MoreHorizontal, Check, Cloud, Feather
+  Languages, MoreHorizontal, Check, Cloud, Feather, ArrowLeft
 } from "lucide-react";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -178,6 +178,8 @@ function App() {
   const [chosenLang,setChosenLang] = useState("en");
   const [filter,setFilter] = useState("all");
   const bottomRef = useRef(null);
+  const pageHistory = useRef([]);
+  const pageRef = useRef(page);
   const lang = data.lang || "en";
   const t = copy[lang];
   const chat = data.chats.find(c=>c.id===data.activeChat);
@@ -185,6 +187,21 @@ function App() {
   const verse = dailyVerse();
 
   useEffect(()=>{ save(data); },[data]);
+  useEffect(()=>{
+    window.history.replaceState({ walkWithLord: true, page: pageRef.current }, "", window.location.pathname + window.location.search);
+    const onPopState = event => {
+      const previous = pageHistory.current.pop();
+      if (previous) {
+        pageRef.current = previous;
+        setPage(previous);
+      } else {
+        // Keep browser Back inside the app instead of leaving the visitor at the search page.
+        window.history.pushState({ walkWithLord: true, page: pageRef.current }, "", `#${pageRef.current}`);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return ()=>window.removeEventListener("popstate", onPopState);
+  },[]);
   useEffect(()=>{
     if (!supabase) return;
     supabase.auth.getSession().then(({data:{session}})=>setAuthUser(session?.user||null));
@@ -194,16 +211,34 @@ function App() {
   useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[messages.length,busy,page]);
 
   const update = fn => setData(old=>{ const next=fn({...old}); return next; });
+  const navigate = nextPage => {
+    if (nextPage !== pageRef.current) pageHistory.current.push(pageRef.current);
+    pageRef.current = nextPage;
+    window.history.pushState({ walkWithLord: true, page: nextPage }, "", `#${nextPage}`);
+    setPage(nextPage);
+    setMobileNav(false);
+  };
+  const goBack = () => {
+    const previous = pageHistory.current.pop();
+    if (previous) {
+      pageRef.current = previous;
+      setPage(previous);
+    } else {
+      const fallback = data.completedOnboarding ? "home" : (page === "profile" ? "language" : "welcome");
+      pageRef.current = fallback;
+      setPage(fallback);
+    }
+  };
   const setLang = value => { update(d=>({...d,lang:value})); setChosenLang(value); };
   const finishOnboarding = () => {
     if (!profileName.trim()) return;
     update(d=>({...d,lang:chosenLang,profile:{name:profileName.trim(),age:profileAge,gender:profileGender},completedOnboarding:true}));
-    setPage("home");
+    navigate("home");
   };
   const newChat = (firstText="") => {
     const c={id:id(),title:firstText.slice(0,42)||"New conversation",createdAt:new Date().toISOString(),messages:[]};
     update(d=>({...d,chats:[c,...d.chats],activeChat:c.id}));
-    setPage("chat");
+    navigate("chat");
     if(firstText) setTimeout(()=>sendMessage(firstText,c.id),80);
   };
   const sendMessage = async (text, targetId=data.activeChat) => {
@@ -220,7 +255,7 @@ function App() {
     setDraft(""); setBusy(true);
     try{
       const recent=(data.chats.find(c=>c.id===current)?.messages||[]).slice(-8).map(m=>({role:m.role,content:m.content}));
-      const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      const response=await fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         message:value,language:lang,profile:data.profile,history:recent,
         memories:data.memoryEnabled?data.memories:[], verseReferences:verseBank.map(v=>v.ref)
       })});
@@ -259,14 +294,14 @@ function App() {
   const signOut=async()=>{if(supabase)await supabase.auth.signOut();setAuthUser(null);};
   const removeAll=()=>{
     if(!confirm("This permanently clears the app data saved in this browser. Continue?"))return;
-    localStorage.removeItem(STORE);setData(initial());setPage("welcome");
+    localStorage.removeItem(STORE);setData(initial());navigate("welcome");
   };
 
   const navItems=[
     ["home",HomeIcon,t.home],["chat",MessageCircle,t.chat],["verse",BookOpen,t.verse],
     ["journal",PenLine,t.journal],["history",CalendarDays,t.history],["journey",Compass,t.journey],["settings",Settings,t.settings]
   ];
-  function go(p){setPage(p);setMobileNav(false);}
+  function go(p){navigate(p);}
 
   if(!data.completedOnboarding){
     return <div className="onboard-shell">
@@ -292,22 +327,22 @@ function App() {
             <div>A peaceful beginning. A new journey of faith.</div>
             <span className="christian-cross motto-cross" aria-hidden="true"><span className="cross-stem"/><span className="cross-arm"/></span>
           </div>
-          <button className="primary wide" onClick={()=>setPage("language")}>{t.continue}<ChevronRight size={17}/></button>
+          <button className="primary wide" onClick={()=>navigate("language")}>{t.continue}<ChevronRight size={17}/></button>
         </>:page==="language"?<>
-          <h1>{t.language}</h1><p className="muted">{t.languageSub}</p>
+          <button className="text-button onboarding-back" onClick={goBack}><ArrowLeft size={16}/> Back</button><h1>{t.language}</h1><p className="muted">{t.languageSub}</p>
           <div className="language-options">
             {["en","hi","both"].map(v=><button key={v} className={"language-option "+(chosenLang===v?"selected":"")} onClick={()=>setChosenLang(v)}>
-              <span className="language-symbol">{v==="en"?"A":v==="hi"?"अ":"Aa"}</span><span>{copy[v].english==="English"?copy[v].english:v==="hi"?"हिंदी":"Both · Hinglish"}</span>{chosenLang===v&&<Check size={18}/>}
+              <span className="language-symbol">{v==="en"?"A":v==="hi"?"अ":"Aa"}</span><span>{v==="en"?"English":v==="hi"?"हिंदी":"Both · Hinglish"}</span>{chosenLang===v&&<Check size={18}/>}
             </button>)}
           </div>
-          <button className="primary wide" onClick={()=>setPage("profile")}>{copy[chosenLang].continue}<ChevronRight size={17}/></button>
+          <button className="primary wide" onClick={()=>navigate("profile")}>{copy[chosenLang].continue}<ChevronRight size={17}/></button>
         </>:<>
           <h1>{copy[chosenLang].name}</h1><p className="muted">{copy[chosenLang].welcomeSub}</p>
           <label>{copy[chosenLang].name}</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name" autoFocus/>
           <label>{copy[chosenLang].age}</label><input value={profileAge} onChange={e=>setProfileAge(e.target.value)} type="number" min="13" max="120" placeholder={copy[chosenLang].agePlaceholder}/>
           <label>{copy[chosenLang].gender}</label><select value={profileGender} onChange={e=>setProfileGender(e.target.value)}><option value="">{copy[chosenLang].choose}</option><option>{copy[chosenLang].man}</option><option>{copy[chosenLang].woman}</option></select>
           <button className="primary wide" disabled={!profileName.trim()} onClick={finishOnboarding}>{copy[chosenLang].start}<ChevronRight size={17}/></button>
-          <button className="text-button" onClick={()=>setPage("language")}>← {copy[chosenLang].language}</button>
+          <button className="text-button" onClick={()=>navigate("language")}>← {copy[chosenLang].language}</button>
         </>}
         <div className="created-by">{copy[chosenLang].by}</div>
       </div>
@@ -327,7 +362,7 @@ function App() {
     </aside>
     {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
-      <header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Walk with LORD <span>/</span> {navItems.find(n=>n[0]===page)?.[2]||t.chat}</div><div className="top-actions"><span className="secure-label"><ShieldCheck size={15}/> Private space</span><button className="icon-btn" onClick={()=>go("settings")}><Settings size={18}/></button></div></header>
+      <header className="topbar"><button className="icon-btn page-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={19}/></button><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Walk with LORD <span>/</span> {navItems.find(n=>n[0]===page)?.[2]||t.chat}</div><div className="top-actions"><span className="secure-label"><ShieldCheck size={15}/> Private space</span><button className="icon-btn" onClick={()=>go("settings")}><Settings size={18}/></button></div></header>
       <div className="content">
         {page==="home"&&<section className="page home-page">
           <div className="welcome-line"><div><div className="eyebrow">A MOMENT TO PAUSE</div><h1>{t.greeting}, {data.profile?.name}.</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>

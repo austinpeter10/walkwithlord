@@ -118,3 +118,89 @@ button{ -webkit-tap-highlight-color:transparent }
   .welcome-benefits{column-gap:3px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Accessibility + responsive polish — December 2026 */
+:root{
+  --ink:#3f352a;
+  --deep:#463322;
+  --muted:#71685d;
+  --line:#ded5c8;
+  --surface:#fffdf9;
+}
+body{color:var(--ink);font-size:14px;line-height:1.55}
+.muted{color:#71685d}
+.eyebrow{color:#806746}
+.page h1,.page h2,.page h3,.onboard-card h1{color:#463322}
+.hero-panel h2{color:#fffaf2!important}
+.hero-panel p{color:#fff4e6!important}
+.hero-panel .eyebrow.light{color:#f3dfc3!important}
+.hero-cross{color:#f1dfc4;opacity:.32}
+.home-chat-heading{color:#654d35}
+.home-chat-heading p{color:#71685d}
+.home-composer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin-top:16px}
+.home-composer textarea,.chat-composer textarea,.journal-editor textarea,.onboard-card input,.onboard-card select,.modal input{
+  width:100%;min-width:0;color:#40372e;background:#fffefa;border:1px solid #d9cfc1;border-radius:12px;padding:13px 14px;font-size:14px;line-height:1.55;resize:vertical
+}
+.home-composer textarea{min-height:100px;max-height:240px}
+.home-composer textarea::placeholder,.chat-composer textarea::placeholder,.journal-editor textarea::placeholder{color:#82796e;opacity:1}
+.home-composer .primary{min-height:46px;white-space:nowrap}
+.suggestion-area{color:#514638;line-height:1.6}
+.suggestion-area b{color:#514638}
+.suggestion-chips span{color:#514638;line-height:1.5}
+.language-option{min-height:68px;font-size:16px;color:#463a2d}
+.language-option:focus-visible,.primary:focus-visible,.text-button:focus-visible{outline:3px solid #9a774f;outline-offset:3px}
+.onboarding-back{display:inline-flex;align-items:center;gap:7px;margin:0 0 6px;color:#6e5b46;font-size:13px}
+.topbar{gap:12px}
+.page-back{flex:none;color:#65523d}
+.breadcrumb{min-width:0;color:#5f554a;font-size:13px}
+.nav-link{color:#5f554a;font-size:13px;min-height:44px}
+.nav-link.active{color:#453322}
+.sidebar-bottom,.profile-mini small,.secure-label{color:#71685d}
+.footer{color:#756b5f;font-size:10px}
+.footer .created-by{color:#756b5f;font-size:11px}
+.created-by{color:#756b5f}
+@media(max-width:900px){
+  .content{padding:28px 24px 22px}
+  .home-composer{grid-template-columns:1fr}
+  .home-composer .primary{justify-self:end;min-width:140px}
+}
+@media(max-width:680px){
+  .content{padding:20px 14px 18px}
+  .topbar{padding:0 12px}
+  .page-back{display:inline-grid}
+  .breadcrumb{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .home-composer{grid-template-columns:minmax(0,1fr);gap:10px}
+  .home-composer textarea{min-height:112px;font-size:16px}
+  .home-composer .primary{width:100%;justify-self:stretch}
+  .suggestion-chips{display:flex;flex-wrap:wrap;gap:7px}
+  .suggestion-chips span{max-width:100%;white-space:normal}
+  .hero-panel{min-height:210px;padding:24px 20px}
+  .hero-copy{max-width:calc(100% - 8px)}
+  .hero-panel h2{max-width:90%;font-size:24px;line-height:1.25}
+  .hero-panel p{max-width:95%;font-size:13px}
+  .hero-cross{right:0;bottom:-25px;font-size:110px}
+  .home-chat-card{padding:17px}
+  .language-option{min-height:64px;padding:13px}
+  .onboard-shell{min-height:100svh;padding:14px 10px;align-items:start}
+  .onboard-card{width:min(100%,480px);margin:auto;padding:25px 18px 18px}
+  .onboard-card h1{font-size:25px}
+  .onboard-card p{font-size:13px;line-height:1.6}
+  .welcome-benefits{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+  .benefit-item{font-size:10px}
+  .footer{font-size:10px}
+}
+@media(max-width:380px){
+  .topbar{gap:5px}
+  .breadcrumb{font-size:10px}
+  .content{padding-left:11px;padding-right:11px}
+  .onboard-card{padding-left:15px;padding-right:15px}
+  .welcome-brand-copy .brand-name{font-size:19px}
+  .welcome-brand-row>.welcome-brand-cross{width:34px;height:40px}
+  .welcome-brand-copy .brand-sub{max-width:230px;font-size:10px}
+}
+@media(min-width:681px) and (max-width:1100px){
+  .sidebar{width:220px}
+  .main{margin-left:220px;width:calc(100% - 220px)}
+  .content{padding-left:24px;padding-right:24px}
+  .lower-grid{grid-template-columns:1fr 1fr}
+}
