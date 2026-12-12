@@ -14,7 +14,29 @@ BOOK_ORDER = [
 TESTAMENT = {c: ("old" if i < 54 else "new") for i,c in enumerate(BOOK_ORDER)}
 
 # Keep the visible words and punctuation; remove USFM character/notes markup and Strong's metadata.
+def extract_strongs(s: str):
+    """Extract Strong's identifiers from WEBU USFM word fields."""
+    found = []
+    # Canonical USFM word field: \w word|strong="H1234"\w*
+    canonical = re.compile(r'\\w\s*(?P<word>[^\\|]+?)\|strong="(?P<identifier>[HG]\d+)"\\w\*')
+    def replace_canonical(match):
+        found.append({"identifier": match.group("identifier"),
+                      "source_token": match.group(0),
+                      "attached_word": match.group("word").strip()})
+        return match.group("word")
+    s = canonical.sub(replace_canonical, s)
+    # Also recognize flattened form found in earlier staging outputs.
+    flattened = re.compile(r'(?P<word>[^\s|]+)\|strong="(?P<identifier>[HG]\d+)"\*')
+    def replace_flat(match):
+        found.append({"identifier": match.group("identifier"),
+                      "source_token": match.group(0),
+                      "attached_word": match.group("word")})
+        return match.group("word")
+    s = flattened.sub(replace_flat, s)
+    return s, found
+
 def clean_usfm(s: str) -> str:
+    s, _ = extract_strongs(s)
     s = re.sub(r'\\f\s.*?\\f\*', ' ', s, flags=re.S)
     s = re.sub(r'\\x\s.*?\\x\*', ' ', s, flags=re.S)
     s = re.sub(r'\\w\s*(.*?)\|[^\\]*?\\w\*', r'\1', s)
@@ -29,7 +51,7 @@ def parse_book(filename: str, raw: str):
     code = code_match.group(1) if code_match else None
     header = re.search(r'^\\h\s+(.+?)\s*$', raw, re.M)
     title = header.group(1).strip() if header else code
-    chapters, verses, markers, issues = [], [], [], []
+    chapters, verses, markers, annotations, issues = [], [], [], [], []
     chapter = None
     current_verse = None
     verse_buffer = []
@@ -41,7 +63,11 @@ def parse_book(filename: str, raw: str):
         # Preserve footnote text separately before removing USFM note markup.
         footnotes = re.findall(r'\\f\s+\+?\s*(.*?)\\f\*', raw_block)
         note_text = ' '.join(re.sub(r'\\[A-Za-z0-9+*]+\s*', ' ', n).strip() for n in footnotes).strip()
-        text = clean_usfm(raw_block)
+        annotation_cleaned, found_annotations = extract_strongs(raw_block)
+        text = clean_usfm(annotation_cleaned)
+        for ordinal, annotation in enumerate(found_annotations, 1):
+            annotations.append({"chapter_number": chapter, "source_verse_label": label,
+                                "annotation_order": ordinal, **annotation})
         if not text:
             # WEBU uses empty markers with notes to identify intentionally omitted verses.
             if note_text:
@@ -84,7 +110,7 @@ def parse_book(filename: str, raw: str):
         k=(v['chapter_number'],v['verse_number'])
         if k in seen: issues.append(f"Duplicate verse start marker {k}")
         seen.add(k)
-    return {"code":code,"name":title,"testament":TESTAMENT.get(code,"other"),"chapters":sorted(set(chapters)),"verses":verses,"markers":markers,"issues":issues}
+    return {"code":code,"name":title,"testament":TESTAMENT.get(code,"other"),"chapters":sorted(set(chapters)),"verses":verses,"markers":markers,"annotations":annotations,"issues":issues}
 
 def rest_request(url, key, method="GET", payload=None, prefer=None):
     data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode()
@@ -109,7 +135,7 @@ def main():
         files=[n for n in names if n.lower().endswith('.usfm') and not re.search(r'(FRT|GLO)',Path(n).name)]
         for name in files:
             parsed.append(parse_book(name,z.read(name).decode('utf-8-sig',errors='replace')))
-    all_verses=[]; all_chapters=[]; all_markers=[]; issues=[]
+    all_verses=[]; all_chapters=[]; all_markers=[]; all_annotations=[]; issues=[]
     for b in parsed:
         if b['code'] is None: issues.extend([f"{b['name']}: {x}" for x in b['issues']]); continue
         if b['code'] in [x['code'] for x in parsed[:parsed.index(b)]]: issues.append(f"Duplicate book code {b['code']}")
@@ -118,12 +144,15 @@ def main():
         for ch in b['chapters']: all_chapters.append({"book_code":b['code'],"chapter_number":ch})
         for v in b['verses']: all_verses.append({"book_code":b['code'],**v})
         for m in b['markers']: all_markers.append({"book_code":b['code'],**m})
+        for a in b['annotations']: all_annotations.append({"book_code":b['code'],**a})
     expected=set(BOOK_ORDER); actual={b['code'] for b in parsed if b['code']}
     for c in sorted(expected-actual): issues.append(f"Missing expected source book {c}")
     for c in sorted(actual-expected): issues.append(f"Unexpected source book {c}")
     # Check source manifest if present; hash validation is separate from signature verification.
     manifest=[n for n in archive_names if 'sha' in n.lower() or 'md5' in n.lower()]
-    report={"source_archive":src.name,"source_sha256":sha,"edition":"World English Bible Updated (WEBU)","source_url":"https://ebible.org/engwebu/","book_files":len(parsed),"unique_book_codes":len(actual),"chapter_markers":len(all_chapters),"verse_records_parsed":len(all_verses),"source_markers_preserved":len(all_markers),"issues_count":len(issues),"validation_passed":len(issues)==0,"published":False,"signature_verified":False,"notes":["Dry-run does not write to Supabase.","Archive SHA-256 is recorded; PGP signature has not been independently verified.","Verse bridges are stored as a single source unit with verse_number=start and verse_end_number=end; wording is not split.","Explicitly omitted verse markers with source omission notes are preserved separately and are not fabricated as verse text.","No imported Scripture is published by this tool."]}
+    report={"source_archive":src.name,"source_sha256":sha,"edition":"World English Bible Updated (WEBU)","source_url":"https://ebible.org/engwebu/","book_files":len(parsed),"unique_book_codes":len(actual),"chapter_markers":len(all_chapters),"verse_records_parsed":len(all_verses),"source_markers_preserved":len(all_markers),"strong_annotations_extracted":len(all_annotations),"issues_count":len(issues),"validation_passed":len(issues)==0,"published":False,"signature_verified":False,"notes":["Dry-run does not write to Supabase.","Archive SHA-256 is recorded; PGP signature has not been independently verified.","Verse bridges are stored as a single source unit with verse_number=start and verse_end_number=end; wording is not split.","Explicitly omitted verse markers with source omission notes are preserved separately and are not fabricated as verse text.","No imported Scripture is published by this tool.",
+"Strong's annotations are extracted to a separate sidecar JSON and removed from reader-facing verse_text.",
+"Supabase import is blocked while Strong's annotations exist until a dedicated schema mapping is installed."]}
     (out/'webu-validation-report.json').write_text(json.dumps({"summary":report,"issues":issues},ensure_ascii=False,indent=2),encoding='utf-8')
     with (out/'webu-books.csv').open('w',newline='',encoding='utf-8') as f:
         w=csv.DictWriter(f,fieldnames=['stable_code','name_en','testament','display_order']); w.writeheader()
@@ -131,6 +160,9 @@ def main():
     (out/'webu-staging-verses.json').write_text(json.dumps(all_verses,ensure_ascii=False),encoding='utf-8')
     (out/'webu-staging-chapters.json').write_text(json.dumps(all_chapters,ensure_ascii=False),encoding='utf-8')
     (out/'webu-staging-markers.json').write_text(json.dumps(all_markers,ensure_ascii=False,indent=2),encoding='utf-8')
+    (out/'webu-staging-strongs.json').write_text(json.dumps(all_annotations,ensure_ascii=False,indent=2),encoding='utf-8')
+    if args.import_to_supabase and all_annotations:
+        raise SystemExit("Import blocked: Strong's annotations are staged separately; install a dedicated database schema mapping before importing.")
     if args.import_to_supabase:
         if issues: raise SystemExit("Import blocked: validation has issues. Review webu-validation-report.json")
         url=os.getenv('SUPABASE_URL','').rstrip('/'); key=os.getenv('SUPABASE_SERVICE_ROLE_KEY','')
