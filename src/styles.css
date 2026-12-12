@@ -204,3 +204,127 @@ body{color:var(--ink);font-size:14px;line-height:1.55}
   .content{padding-left:24px;padding-right:24px}
   .lower-grid{grid-template-columns:1fr 1fr}
 }
+
+
+/* Unified traditional cross proportions, matching the plain reference cross.
+   Upright remains long; crossbar is shorter and sits above the midpoint. */
+.simple-cross{
+  position:relative;
+  display:inline-block;
+  width:54px;
+  height:64px;
+  flex:none;
+  color:currentColor;
+}
+.simple-cross .cross-stem{
+  position:absolute;
+  left:50%;
+  top:0;
+  transform:translateX(-50%);
+  width:9px;
+  height:100%;
+  border-radius:1px;
+  background:currentColor;
+}
+.simple-cross .cross-arm{
+  position:absolute;
+  left:16%;
+  top:37%;
+  width:68%;
+  height:9px;
+  border-radius:1px;
+  background:currentColor;
+}
+
+/* Welcome Screen 1: keep the brand copy centered while moving the radiant cross
+   to the upper-right with a comfortable inset from the card edge. */
+.welcome-brand-row>.welcome-brand-cross{
+  right:24px !important;
+  top:4px !important;
+  transform:none !important;
+  width:54px !important;
+  height:64px !important;
+}
+.welcome-brand-row>.welcome-brand-cross .cross-stem{
+  width:9px !important;
+  height:100% !important;
+  top:0 !important;
+}
+.welcome-brand-row>.welcome-brand-cross .cross-arm{
+  width:68% !important;
+  left:16% !important;
+  height:9px !important;
+  top:37% !important;
+}
+
+/* Match the motto cross to the same upright-to-crossbar proportions. */
+.motto-cross{
+  width:40px !important;
+  height:48px !important;
+}
+.motto-cross .cross-stem{
+  width:7px !important;
+  height:100% !important;
+  top:0 !important;
+}
+.motto-cross .cross-arm{
+  width:68% !important;
+  left:16% !important;
+  height:7px !important;
+  top:37% !important;
+}
+
+/* Use the same plain cross silhouette in the sidebar and dashboard hero. */
+.brand-mark.small{
+  display:grid;
+  place-items:center;
+}
+.sidebar-cross{
+  width:18px;
+  height:23px;
+  color:#f8f2e7;
+}
+.sidebar-cross .cross-stem{width:4px}
+.sidebar-cross .cross-arm{height:4px}
+.hero-cross{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin-right:40px;
+  font-size:initial;
+  color:#d9c5a2;
+  opacity:.32;
+}
+.hero-simple-cross{
+  width:92px;
+  height:122px;
+  color:currentColor;
+}
+.hero-simple-cross .cross-stem{width:14px}
+.hero-simple-cross .cross-arm{height:14px}
+
+/* Responsive inset and scale: retain breathing room on narrow screens. */
+@media(max-width:680px){
+  .welcome-brand-row>.welcome-brand-cross{
+    right:14px !important;
+    top:2px !important;
+    width:42px !important;
+    height:50px !important;
+  }
+  .welcome-brand-row>.welcome-brand-cross .cross-stem{width:7px !important}
+  .welcome-brand-row>.welcome-brand-cross .cross-arm{height:7px !important}
+  .motto-cross{width:34px !important;height:41px !important}
+  .motto-cross .cross-stem{width:6px !important}
+  .motto-cross .cross-arm{height:6px !important}
+  .hero-cross{position:absolute;right:18px;top:50%;bottom:auto;transform:translateY(-50%);margin:0}
+  .hero-simple-cross{width:64px;height:88px}
+  .hero-simple-cross .cross-stem{width:10px}
+  .hero-simple-cross .cross-arm{height:10px}
+}
+@media(max-width:380px){
+  .welcome-brand-row>.welcome-brand-cross{
+    right:10px !important;
+    width:36px !important;
+    height:44px !important;
+  }
+}

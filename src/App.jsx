@@ -504,7 +504,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={"sidebar "+(mobileNav?"open":"")}>
-      <div className="side-brand"><div className="brand-mark small"><Cross size={18}/></div><div><b>Walk with LORD</b><small>{t.faithTagline}</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="side-brand"><div className="brand-mark small"><span className="simple-cross sidebar-cross" aria-hidden="true"><span className="cross-stem"/><span className="cross-arm"/></span></div><div><b>Walk with LORD</b><small>{t.faithTagline}</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
       <button className="new-chat" onClick={()=>newChat()}><Plus size={17}/>{t.newChat}</button>
       <div className="nav-label">{t.yourSpace}</div>
       <nav>{navItems.map(([key,Icon,label])=><button key={key} onClick={()=>go(key)} className={"nav-link "+(page===key?"active":"")}><Icon size={18}/>{label}</button>)}</nav>
@@ -519,7 +519,7 @@ function App() {
       <div className="content">
         {page==="home"&&<section className="page home-page">
           <div className="welcome-line"><div><div className="eyebrow">{t.momentPause}</div><h1>{t.greeting}, {data.profile?.name}.</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>
-          <div className="hero-panel"><div className="hero-copy"><div className="eyebrow light">{t.heroEyebrow}</div><h2>{t.homeTitle}</h2><p>{t.homeSub}</p></div><div className="hero-cross">✝</div></div>
+          <div className="hero-panel"><div className="hero-copy"><div className="eyebrow light">{t.heroEyebrow}</div><h2>{t.homeTitle}</h2><p>{t.homeSub}</p></div><div className="hero-cross" aria-hidden="true"><span className="simple-cross hero-simple-cross"><span className="cross-stem"/><span className="cross-arm"/></span></div></div>
           <div className="home-chat-card">
             <div className="home-chat-heading"><MessageCircle size={20}/><div><h2>{t.chatCompanion}</h2><p>{t.chatCompanionSub}</p></div></div>
             <form className="home-composer" onSubmit={e=>{e.preventDefault();newChat(homeDraft);setHomeDraft("");}}>
