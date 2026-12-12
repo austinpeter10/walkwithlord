@@ -15,6 +15,55 @@ const STORE = "wwl-local-v1";
 
 const copy = {
   en: {
+    benefitBible:"Free Bible guidance",
+    benefitJournal:"Free prayer journal",
+    benefitHistory:"Free chat history",
+    benefitFree:"Free for everyone",
+    motto:"A peaceful beginning. A new journey of faith.",
+    back:"Back",
+    yourName:"Your name",
+    faithTagline:"Faith, reflection & hope",
+    yourSpace:"YOUR SPACE",
+    privateSpace:"Private space",
+    personalSpace:"Personal space",
+    momentPause:"A MOMENT TO PAUSE",
+    heroEyebrow:"A SPACE TO TALK, LEARN & GROW",
+    chatCompanion:"Talk with your Bible companion",
+    chatCompanionSub:"Write in your own words. You don't need to choose a category.",
+    homePlaceholder:"Share your story or ask a question…",
+    notSure:"Not sure what to ask? Try something like:",
+    example1:"Job nahi mil rahi, kya karun?",
+    example2:"Christianity ko basics se kaise seekhun?",
+    example3:"Church sermon ke liye forgiveness par 7 Bible points dein.",
+    example4:"Explain the Gospel to me as a beginner.",
+    examplesNote:"These are only examples. You can ask anything.",
+    gentleReminder:"A gentle reminder",
+    reminderText:"There is room here for honest questions, difficult feelings and new beginnings.",
+    openJournal:"Open your journal",
+    dailyPause:"A DAILY PAUSE",
+    readContext:"Read in context",
+    readContextText:"A verse is best understood alongside the surrounding passage, its original audience and the wider message of the Bible.",
+    quietWrite:"A QUIET PLACE TO WRITE",
+    yourEntries:"Your entries",
+    privateYourSpace:"YOUR PRIVATE SPACE",
+    conversation:"Conversation",
+    messages:"messages",
+    smallSteps:"SMALL STEPS MATTER",
+    momentsSaved:"Moments saved",
+    journalEntries:"Journal entries",
+    conversations:"Conversations",
+    momentRemember:"A moment worth remembering",
+    journeyEmpty:"Your journey is made of small steps. Save the first one when you're ready.",
+    yourPreferences:"YOUR PREFERENCES",
+    settingsSub:"Make this space feel right for you.",
+    privacyDesign:"Privacy by design",
+    privacyText:"Guest data stays in this browser. Optional cloud accounts require Supabase configuration and strict row-level security.",
+    clearDevice:"Clear this device",
+    clearDeviceText:"Delete local conversations, journal entries, memories and profile data.",
+    freeFooter:"Always free for everyone · No subscriptions · No premium plans",
+    composerSafety:"Your honest words are welcome. Please seek immediate human help if you are in danger.",
+    emptyPromptTitle:"ask, learn, explore or share.",
+    comeAsYouAre:"Come as you are.",
     tagline:"A gentle place to find wisdom, hope and a way forward.",
     welcome:"Welcome to Walk with LORD", welcomeSub:"You are welcome here, just as you are.",
     language:"Choose your language", languageSub:"We'll use this for the app and Bible guidance. You can change it later.",
@@ -56,6 +105,55 @@ const copy = {
     source:"Scripture reference", notDirect:"This is a reflection based on scripture, not a divine message."
   },
   hi: {
+    benefitBible:"मुफ़्त बाइबल मार्गदर्शन",
+    benefitJournal:"मुफ़्त प्रार्थना डायरी",
+    benefitHistory:"मुफ़्त बातचीत इतिहास",
+    benefitFree:"सबके लिए मुफ़्त",
+    motto:"एक शांत शुरुआत। विश्वास की एक नई यात्रा।",
+    back:"वापस",
+    yourName:"आपका नाम",
+    faithTagline:"विश्वास, मनन और आशा",
+    yourSpace:"आपकी जगह",
+    privateSpace:"निजी जगह",
+    personalSpace:"निजी स्पेस",
+    momentPause:"एक पल ठहरें",
+    heroEyebrow:"बात करें, सीखें और आगे बढ़ें",
+    chatCompanion:"अपने बाइबल साथी से बात करें",
+    chatCompanionSub:"अपनी बात अपने शब्दों में लिखें। कोई श्रेणी चुनने की ज़रूरत नहीं।",
+    homePlaceholder:"अपनी बात साझा करें या सवाल पूछें…",
+    notSure:"समझ नहीं आ रहा क्या पूछें? ऐसे शुरू कर सकते हैं:",
+    example1:"मुझे नौकरी नहीं मिल रही, क्या करूँ?",
+    example2:"ईसाई धर्म की शुरुआत कैसे समझूँ?",
+    example3:"क्षमा पर बाइबल के वचनों के साथ 7 उपदेश बिंदु दें।",
+    example4:"मुझे शुरुआत से सुसमाचार समझाइए।",
+    examplesNote:"ये केवल उदाहरण हैं। आप कुछ भी पूछ सकते हैं।",
+    gentleReminder:"एक प्यार भरी याद",
+    reminderText:"यहाँ आप ईमानदारी से सवाल पूछ सकते हैं, मुश्किल भावनाएँ साझा कर सकते हैं और नई शुरुआत कर सकते हैं।",
+    openJournal:"अपनी डायरी खोलें",
+    dailyPause:"आज का एक शांत पल",
+    readContext:"संदर्भ सहित पढ़ें",
+    readContextText:"किसी वचन को अच्छी तरह समझने के लिए उसके आसपास के अंश, पहले पाठकों और बाइबल के व्यापक संदेश को भी समझना ज़रूरी है।",
+    quietWrite:"लिखने के लिए एक शांत जगह",
+    yourEntries:"आपकी एंट्रीज़",
+    privateYourSpace:"आपकी निजी जगह",
+    conversation:"बातचीत",
+    messages:"संदेश",
+    smallSteps:"छोटे कदम भी मायने रखते हैं",
+    momentsSaved:"यादगार पल",
+    journalEntries:"डायरी एंट्रीज़",
+    conversations:"बातचीत",
+    momentRemember:"याद रखने लायक एक पल",
+    journeyEmpty:"आपकी यात्रा छोटे-छोटे कदमों से बनती है। जब तैयार हों, पहला पल सेव करें।",
+    yourPreferences:"आपकी पसंद",
+    settingsSub:"इस जगह को अपनी ज़रूरत के अनुसार बनाएँ।",
+    privacyDesign:"प्राइवेसी का ध्यान",
+    privacyText:"गेस्ट डेटा इसी ब्राउज़र में रहता है। क्लाउड अकाउंट के लिए Supabase सेटअप और सख़्त डेटा सुरक्षा ज़रूरी है।",
+    clearDevice:"इस डिवाइस का डेटा मिटाएँ",
+    clearDeviceText:"इस डिवाइस की बातचीत, डायरी, यादें और प्रोफ़ाइल मिटाएँ।",
+    freeFooter:"सबके लिए हमेशा मुफ़्त · कोई सब्सक्रिप्शन नहीं · कोई प्रीमियम प्लान नहीं",
+    composerSafety:"आप अपनी बात खुलकर कह सकते हैं। अगर आप खतरे में हैं, तो तुरंत किसी भरोसेमंद व्यक्ति या स्थानीय आपातकालीन सहायता से संपर्क करें।",
+    emptyPromptTitle:"पूछें, सीखें, जानें या अपनी बात साझा करें।",
+    comeAsYouAre:"जैसे हैं, वैसे ही आइए।",
     tagline:"ज़िंदगी के सवालों में उम्मीद, समझ और सही दिशा पाने की एक प्यारी जगह।",
     welcome:"Walk with LORD में आपका स्वागत है", welcomeSub:"आप जैसे हैं, वैसे ही यहाँ आपका स्वागत है।",
     language:"अपनी भाषा चुनें", languageSub:"ऐप और बाइबल से जुड़ी मदद इसी भाषा में मिलेगी। बाद में बदल सकते हैं।",
@@ -96,6 +194,55 @@ const copy = {
     source:"बाइबल वचन", notDirect:"यह बाइबल पर आधारित विचार है, परमेश्वर का सीधा संदेश नहीं।"
   },
   both: {
+    benefitBible:"Free Bible guidance",
+    benefitJournal:"Free prayer journal",
+    benefitHistory:"Free chat history",
+    benefitFree:"Free for everyone",
+    motto:"Ek peaceful beginning. Faith ki ek new journey.",
+    back:"Back",
+    yourName:"Aapka naam",
+    faithTagline:"Faith, reflection & hope",
+    yourSpace:"YOUR SPACE",
+    privateSpace:"Private space",
+    personalSpace:"Personal space",
+    momentPause:"EK PAL THEHREIN",
+    heroEyebrow:"BAAT KAREIN, SEEKHEIN AUR AAGE BADHEIN",
+    chatCompanion:"Apne Bible companion se baat karein",
+    chatCompanionSub:"Apne words mein likhein. Koi category choose karne ki zaroorat nahi.",
+    homePlaceholder:"Apni story share karein ya question poochhein…",
+    notSure:"Samajh nahi aa raha kya poochhein? Aise shuru karein:",
+    example1:"Job nahi mil rahi, kya karun?",
+    example2:"Christianity basics se kaise seekhun?",
+    example3:"Forgiveness par Bible references ke saath 7 sermon points dein.",
+    example4:"Mujhe beginner ki tarah Gospel samjhaiye.",
+    examplesNote:"Yeh sirf examples hain. Aap kuch bhi pooch sakte hain.",
+    gentleReminder:"Ek gentle reminder",
+    reminderText:"Yahan honest questions, difficult feelings aur new beginnings ke liye jagah hai.",
+    openJournal:"Apni journal kholein",
+    dailyPause:"AAJ EK PAL THEHREIN",
+    readContext:"Context ke saath padhein",
+    readContextText:"Kisi verse ko samajhne ke liye surrounding passage, original audience aur Bible ka overall message bhi samajhna zaroori hai.",
+    quietWrite:"Likhne ke liye ek shaant jagah",
+    yourEntries:"Aapki entries",
+    privateYourSpace:"YOUR PRIVATE SPACE",
+    conversation:"Conversation",
+    messages:"messages",
+    smallSteps:"SMALL STEPS MATTER",
+    momentsSaved:"Moments saved",
+    journalEntries:"Journal entries",
+    conversations:"Conversations",
+    momentRemember:"Yaad rakhne layak ek moment",
+    journeyEmpty:"Aapki journey chhote steps se banti hai. Ready hon toh pehla moment save karein.",
+    yourPreferences:"YOUR PREFERENCES",
+    settingsSub:"Is space ko apni comfort ke hisaab se set karein.",
+    privacyDesign:"Privacy ka dhyan",
+    privacyText:"Guest data isi browser mein rehta hai. Cloud account ke liye Supabase setup aur strict data security zaroori hai.",
+    clearDevice:"Is device ka data clear karein",
+    clearDeviceText:"Local conversations, journal entries, memories aur profile data delete karein.",
+    freeFooter:"Sabke liye hamesha free · No subscriptions · No premium plans",
+    composerSafety:"Aapki honest baat yahan welcome hai. Agar aap danger mein hain, turant kisi trusted person ya local emergency help se contact karein.",
+    emptyPromptTitle:"poochhein, seekhein, explore karein ya share karein.",
+    comeAsYouAre:"Come as you are.",
     tagline:"Life ke questions mein hope, wisdom aur ek gentle direction.",
     welcome:"Welcome to Walk with LORD", welcomeSub:"Aap jaise hain, waise hi yahan welcome hain.",
     language:"Choose your language", languageSub:"App aur Bible guidance isi language mein hogi. Baad mein change kar sakte hain.",
@@ -149,7 +296,13 @@ const verseBank = [
 
 const id = () => crypto.randomUUID();
 const todayKey = () => new Date().toISOString().slice(0,10);
-const dailyVerse = () => verseBank[Math.floor(new Date().getDate() % verseBank.length)];
+// One verse per local calendar day: stable on refresh, changes on the next day.
+const dailyVerse = () => {
+  const d = new Date();
+  const start = new Date(d.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((d - start) / 86400000);
+  return verseBank[(dayOfYear - 1) % verseBank.length];
+};
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE)) || null; } catch { return null; } };
 const save = data => localStorage.setItem(STORE, JSON.stringify(data));
 const initial = () => ({
@@ -314,22 +467,22 @@ function App() {
           <div className="welcome-brand-cross christian-cross" aria-hidden="true"><span className="cross-stem"/><span className="cross-arm"/></div>
         </div>
         <div className="welcome-benefits">
-          <div className="benefit-item"><BookOpen/><span>Free Bible guidance</span></div>
-          <div className="benefit-item"><Heart/><span>Free prayer journal</span></div>
-          <div className="benefit-item"><History/><span>Free chat history</span></div>
-          <div className="benefit-item"><Globe2/><span>Free for everyone</span></div>
+          <div className="benefit-item"><BookOpen/><span>{t.benefitBible}</span></div>
+          <div className="benefit-item"><Heart/><span>{t.benefitJournal}</span></div>
+          <div className="benefit-item"><History/><span>{t.benefitHistory}</span></div>
+          <div className="benefit-item"><Globe2/><span>{t.benefitFree}</span></div>
         </div>
         <div className="onboard-rule"/>
         {page==="welcome" ? <>
           <h1 className="welcome-title">{t.welcome}</h1>
           <p className="muted welcome-subtitle">{t.welcomeSub}</p>
           <div className="welcome-motto">
-            <div>A peaceful beginning. A new journey of faith.</div>
+            <div>{copy[chosenLang].motto}</div>
             <span className="christian-cross motto-cross" aria-hidden="true"><span className="cross-stem"/><span className="cross-arm"/></span>
           </div>
           <button className="primary wide" onClick={()=>navigate("language")}>{t.continue}<ChevronRight size={17}/></button>
         </>:page==="language"?<>
-          <button className="text-button onboarding-back" onClick={goBack}><ArrowLeft size={16}/> Back</button><h1>{t.language}</h1><p className="muted">{t.languageSub}</p>
+          <button className="text-button onboarding-back" onClick={goBack}><ArrowLeft size={16}/> {t.back}</button><h1>{t.language}</h1><p className="muted">{t.languageSub}</p>
           <div className="language-options">
             {["en","hi","both"].map(v=><button key={v} className={"language-option "+(chosenLang===v?"selected":"")} onClick={()=>setChosenLang(v)}>
               <span className="language-symbol">{v==="en"?"A":v==="hi"?"अ":"Aa"}</span><span>{v==="en"?"English":v==="hi"?"हिंदी":"Both · Hinglish"}</span>{chosenLang===v&&<Check size={18}/>}
@@ -338,7 +491,7 @@ function App() {
           <button className="primary wide" onClick={()=>navigate("profile")}>{copy[chosenLang].continue}<ChevronRight size={17}/></button>
         </>:<>
           <h1>{copy[chosenLang].name}</h1><p className="muted">{copy[chosenLang].welcomeSub}</p>
-          <label>{copy[chosenLang].name}</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name" autoFocus/>
+          <label>{copy[chosenLang].name}</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder={copy[chosenLang].yourName} autoFocus/>
           <label>{copy[chosenLang].age}</label><input value={profileAge} onChange={e=>setProfileAge(e.target.value)} type="number" min="13" max="120" placeholder={copy[chosenLang].agePlaceholder}/>
           <label>{copy[chosenLang].gender}</label><select value={profileGender} onChange={e=>setProfileGender(e.target.value)}><option value="">{copy[chosenLang].choose}</option><option>{copy[chosenLang].man}</option><option>{copy[chosenLang].woman}</option></select>
           <button className="primary wide" disabled={!profileName.trim()} onClick={finishOnboarding}>{copy[chosenLang].start}<ChevronRight size={17}/></button>
@@ -351,40 +504,40 @@ function App() {
 
   return <div className="app-shell">
     <aside className={"sidebar "+(mobileNav?"open":"")}>
-      <div className="side-brand"><div className="brand-mark small"><Cross size={18}/></div><div><b>Walk with LORD</b><small>Faith, reflection & hope</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
+      <div className="side-brand"><div className="brand-mark small"><Cross size={18}/></div><div><b>Walk with LORD</b><small>{t.faithTagline}</small></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)}><X/></button></div>
       <button className="new-chat" onClick={()=>newChat()}><Plus size={17}/>{t.newChat}</button>
-      <div className="nav-label">YOUR SPACE</div>
+      <div className="nav-label">{t.yourSpace}</div>
       <nav>{navItems.map(([key,Icon,label])=><button key={key} onClick={()=>go(key)} className={"nav-link "+(page===key?"active":"")}><Icon size={18}/>{label}</button>)}</nav>
       <div className="sidebar-bottom">
         <div className="privacy-mini"><LockKeyhole size={15}/><span>{authUser?t.online:t.guestMode}</span></div>
-        <div className="profile-mini"><div className="avatar">{(data.profile?.name||"Y").slice(0,1).toUpperCase()}</div><div><b>{data.profile?.name}</b><small>{authUser?authUser.email:"Personal space"}</small></div><button className="icon-btn" onClick={()=>go("settings")}><MoreHorizontal size={18}/></button></div>
+        <div className="profile-mini"><div className="avatar">{(data.profile?.name||"Y").slice(0,1).toUpperCase()}</div><div><b>{data.profile?.name}</b><small>{authUser?authUser.email:t.personalSpace}</small></div><button className="icon-btn" onClick={()=>go("settings")}><MoreHorizontal size={18}/></button></div>
       </div>
     </aside>
     {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
-      <header className="topbar"><button className="icon-btn page-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={19}/></button><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Walk with LORD <span>/</span> {navItems.find(n=>n[0]===page)?.[2]||t.chat}</div><div className="top-actions"><span className="secure-label"><ShieldCheck size={15}/> Private space</span><button className="icon-btn" onClick={()=>go("settings")}><Settings size={18}/></button></div></header>
+      <header className="topbar"><button className="icon-btn page-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={19}/></button><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Walk with LORD <span>/</span> {navItems.find(n=>n[0]===page)?.[2]||t.chat}</div><div className="top-actions"><span className="secure-label"><ShieldCheck size={15}/> {t.privateSpace}</span><button className="icon-btn" onClick={()=>go("settings")}><Settings size={18}/></button></div></header>
       <div className="content">
         {page==="home"&&<section className="page home-page">
-          <div className="welcome-line"><div><div className="eyebrow">A MOMENT TO PAUSE</div><h1>{t.greeting}, {data.profile?.name}.</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>
-          <div className="hero-panel"><div className="hero-copy"><div className="eyebrow light">A SPACE TO TALK, LEARN & GROW</div><h2>{t.homeTitle}</h2><p>{t.homeSub}</p></div><div className="hero-cross">✝</div></div>
+          <div className="welcome-line"><div><div className="eyebrow">{t.momentPause}</div><h1>{t.greeting}, {data.profile?.name}.</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>
+          <div className="hero-panel"><div className="hero-copy"><div className="eyebrow light">{t.heroEyebrow}</div><h2>{t.homeTitle}</h2><p>{t.homeSub}</p></div><div className="hero-cross">✝</div></div>
           <div className="home-chat-card">
-            <div className="home-chat-heading"><MessageCircle size={20}/><div><h2>{lang==="both"?"Talk with your Bible companion":lang==="hi"?"अपने बाइबल साथी से बात करें":"Talk with your Bible companion"}</h2><p>{lang==="both"?"Apni baat apne words mein likhein. Koi category choose karne ki zaroorat nahi.":lang==="hi"?"अपनी बात अपने शब्दों में लिखें। कोई श्रेणी चुनने की ज़रूरत नहीं।":"Write in your own words. You don't need to choose a category."}</p></div></div>
+            <div className="home-chat-heading"><MessageCircle size={20}/><div><h2>{t.chatCompanion}</h2><p>{t.chatCompanionSub}</p></div></div>
             <form className="home-composer" onSubmit={e=>{e.preventDefault();newChat(homeDraft);setHomeDraft("");}}>
-              <textarea value={homeDraft} onChange={e=>setHomeDraft(e.target.value)} placeholder={lang==="both"?"Apni story ya question yahan likhein…":lang==="hi"?"अपनी बात या सवाल यहाँ लिखें…":"Share your story or ask a question…"} rows={3}/>
-              <button className="primary" disabled={!homeDraft.trim()}><Send size={16}/> {lang==="both"?"Send karein":lang==="hi"?"भेजें":"Send"}</button>
+              <textarea value={homeDraft} onChange={e=>setHomeDraft(e.target.value)} placeholder={t.homePlaceholder} rows={3}/>
+              <button className="primary" disabled={!homeDraft.trim()}><Send size={16}/> {t.send}</button>
             </form>
-            <div className="suggestion-area"><b>{lang==="both"?"Not sure what to ask? Try something like:":lang==="hi"?"समझ नहीं आ रहा क्या पूछें? ऐसे शुरू कर सकते हैं:":"Not sure what to ask? Try something like:"}</b>
-              <div className="suggestion-chips"><span>“Job nahi mil rahi, kya karun?”</span><span>“Christianity ko basics se kaise seekhun?”</span><span>“Church mein preach karne ke liye forgiveness par 7 points with Bible references do.”</span><span>“Explain the Gospel to me as a beginner.”</span></div>
-              <small>{lang==="both"?"Yeh sirf examples hain — aap kuch bhi pooch sakte hain.":lang==="hi"?"ये केवल उदाहरण हैं — आप कुछ भी पूछ सकते हैं।":"These are only examples. You can ask anything."}</small>
+            <div className="suggestion-area"><b>{t.notSure}</b>
+              <div className="suggestion-chips"><span>“{t.example1}”</span><span>“{t.example2}”</span><span>“{t.example3}”</span><span>“{t.example4}”</span></div>
+              <small>{t.examplesNote}</small>
             </div>
           </div>
-          <div className="lower-grid"><div className="daily-card"><div className="card-top"><span><BookOpen size={17}/> {t.verseTitle}</span><span className="eyebrow">{t.verse}</span></div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p className="muted">{t.verseHint}</p><button className="inline-link" onClick={()=>go("verse")}>{t.verseQuestion}<ChevronRight size={15}/></button></div><div className="note-card"><Sparkles size={20}/><h3>A gentle reminder</h3><p>There is room here for honest questions, difficult feelings and new beginnings.</p><button className="inline-link" onClick={()=>go("journal")}>Open your journal <ChevronRight size={15}/></button></div></div>
+          <div className="lower-grid"><div className="daily-card"><div className="card-top"><span><BookOpen size={17}/> {t.verseTitle}</span><span className="eyebrow">{t.verse}</span></div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p className="muted">{t.verseHint}</p><button className="inline-link" onClick={()=>go("verse")}>{t.verseQuestion}<ChevronRight size={15}/></button></div><div className="note-card"><Sparkles size={20}/><h3>{t.gentleReminder}</h3><p>{t.reminderText}</p><button className="inline-link" onClick={()=>go("journal")}>{t.openJournal} <ChevronRight size={15}/></button></div></div>
         </section>}
         {page==="chat"&&<section className="page chat-page">
           <div className="chat-heading"><div><div className="eyebrow">A CONVERSATION WITH COMPASSION</div><h1>{t.chatTitle}</h1><p className="muted">{t.chatSub}</p></div><button className="secondary" onClick={()=>newChat()}><Plus size={16}/>{t.newChat}</button></div>
           <div className="chat-disclaimer"><LockKeyhole size={15}/>{t.disclaimer}</div>
           <div className="messages">
-            {messages.length===0&&<div className="empty-chat"><div className="empty-icon"><Heart size={25}/></div><h3>{data.profile?.name}, ask, learn, explore or share.</h3><p>{t.emptyChat}</p><span>“Come as you are.”</span></div>}
+            {messages.length===0&&<div className="empty-chat"><div className="empty-icon"><Heart size={25}/></div><h3>{data.profile?.name}, {t.emptyPromptTitle}</h3><p>{t.emptyChat}</p><span>“{t.comeAsYouAre}”</span></div>}
             {messages.map(m=><div className={"message-row "+m.role} key={m.id}>{m.role==="assistant"&&<div className="assistant-avatar"><Cross size={15}/></div>}<div className="message-bubble"><div className="message-text">{m.content}</div>{m.references?.length>0&&<div className="refs">{m.references.map(r=><span key={r}>{r}</span>)}</div>}<small>{new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div></div>)}
             {busy&&<div className="message-row assistant"><div className="assistant-avatar"><Cross size={15}/></div><div className="message-bubble typing"><span/><span/><span/> {t.typing}</div></div>}
             <div ref={bottomRef}/>
@@ -392,15 +545,15 @@ function App() {
           <form className="composer" onSubmit={e=>{e.preventDefault();sendMessage(draft);}}>
             <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage(draft);}}} placeholder={t.input} rows={2}/>
             <button className="send-btn" disabled={!draft.trim()||busy}><Send size={18}/></button>
-          </form><div className="composer-note">Your honest words are welcome. Please seek immediate human help if you are in danger.</div>
+          </form><div className="composer-note">{t.composerSafety}</div>
         </section>}
-        {page==="verse"&&<section className="page narrow-page"><div className="eyebrow">A DAILY PAUSE</div><h1>{t.verseTitle}</h1><p className="muted">{t.verseHint}</p><div className="big-verse"><div className="verse-ornament">✝</div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p>{t.verseDisclaimer}</p><button className="primary" onClick={()=>newChat("Please help me understand "+verse.ref+" and how I might apply it in my life.")}>{t.verseQuestion}<ChevronRight size={16}/></button></div><div className="verse-note"><BookOpen size={20}/><div><b>Read in context</b><p className="muted">A verse is best understood alongside the surrounding passage, its original audience and the wider message of the Bible.</p></div></div></section>}
-        {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">A QUIET PLACE TO WRITE</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>Your entries</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
-        {page==="history"&&<section className="page narrow-page"><div className="eyebrow">YOUR PRIVATE SPACE</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||"Conversation"}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} messages</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
-        {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">SMALL STEPS MATTER</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>Moments saved</span></div><div><b>{data.journal.length}</b><span>Journal entries</span></div><div><b>{data.chats.length}</b><span>Conversations</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> A moment worth remembering</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">Your journey is made of small steps. Save the first one when you're ready.</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
-        {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">YOUR PREFERENCES</div><h1>{t.settings}</h1><p className="muted">Make this space feel right for you.</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>Privacy by design</b><p>Guest data stays in this browser. Optional cloud accounts require Supabase configuration and strict row-level security. The app owner should not build a tool to inspect private conversations.</p></div></div><div className="settings-card danger-zone"><div><b>Clear this device</b><p className="muted">Delete local conversations, journal entries, memories and profile data.</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
+        {page==="verse"&&<section className="page narrow-page"><div className="eyebrow">{t.dailyPause}</div><h1>{t.verseTitle}</h1><p className="muted">{t.verseHint}</p><div className="big-verse"><div className="verse-ornament">✝</div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p>{t.verseDisclaimer}</p><button className="primary" onClick={()=>newChat("Please help me understand "+verse.ref+" and how I might apply it in my life.")}>{t.verseQuestion}<ChevronRight size={16}/></button></div><div className="verse-note"><BookOpen size={20}/><div><b>{t.readContext}</b><p className="muted">{t.readContextText}</p></div></div></section>}
+        {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">{t.quietWrite}</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>{t.yourEntries}</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
+        {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
+        {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">{t.smallSteps}</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>{t.momentsSaved}</span></div><div><b>{data.journal.length}</b><span>{t.journalEntries}</span></div><div><b>{data.chats.length}</b><span>{t.conversations}</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> {t.momentRemember}</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">{t.journeyEmpty}</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
+        {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
       </div>
-      <footer className="footer"><b className="free-footer">Always free for everyone · No subscriptions · No premium plans</b><br/>{t.notDirect} <span>·</span> {t.by}</footer>
+      <footer className="footer"><b className="free-footer">{t.freeFooter}</b><br/>{t.by}</footer>
     </main>
     {loginOpen&&<div className="modal-backdrop" onClick={()=>setLoginOpen(false)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close icon-btn" onClick={()=>setLoginOpen(false)}><X/></button><div className="setting-icon"><LockKeyhole/></div><h2>{t.login}</h2><p className="muted">{t.loginNote}</p><label>{t.email}</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)}/><label>{t.password}</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)}/>{authMessage&&<p className="auth-message">{authMessage}</p>}<div className="modal-actions"><button className="secondary" onClick={signIn}>{t.signIn}</button><button className="primary" onClick={signUp}>{t.signUp}</button></div></div></div>}
   </div>;
