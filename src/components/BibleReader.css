@@ -1,0 +1,44 @@
+.bible-reader { max-width: 1040px; }
+.bible-reader-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; margin-bottom:26px; }
+.bible-reader-heading h1 { margin:8px 0; }
+.bible-reader-mark { width:64px; height:64px; flex:0 0 64px; display:grid; place-items:center; border-radius:22px; background:var(--surface, #f3efe7); color:var(--accent, #92774b); font-size:30px; }
+.bible-reader-controls { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:22px; }
+.bible-reader-controls label { display:grid; gap:8px; color:var(--text, #292722); font-size:13px; font-weight:650; }
+.bible-reader-controls select { width:100%; min-height:46px; padding:10px 12px; border:1px solid var(--border, #dedbd4); border-radius:12px; background:var(--card, #fff); color:inherit; font:inherit; }
+.bible-chapter-picker { margin:20px 0; }
+.bible-chapter-label { margin-bottom:10px; font-size:13px; font-weight:700; }
+.bible-chapter-list { display:flex; flex-wrap:wrap; gap:8px; }
+.bible-chapter-list button { min-width:42px; height:40px; border:1px solid var(--border, #dedbd4); border-radius:10px; background:var(--card, #fff); color:inherit; cursor:pointer; }
+.bible-chapter-list button.active { background:var(--accent, #92774b); border-color:var(--accent, #92774b); color:white; }
+.bible-passage-card,.bible-reader-unpublished { padding:clamp(20px,4vw,36px); border:1px solid var(--border, #e5e0d7); border-radius:20px; background:var(--card, #fff); }
+.bible-passage-title { display:flex; align-items:baseline; gap:10px; padding-bottom:18px; border-bottom:1px solid var(--border, #e5e0d7); }
+.bible-passage-title span { font-size:17px; font-weight:700; }
+.bible-passage-title h2 { margin:0; font-size:28px; }
+.bible-passage-title small { margin-left:auto; color:var(--muted, #777); }
+.bible-verse-list { padding:18px 0; }
+.bible-verse { display:flex; align-items:flex-start; gap:10px; width:100%; padding:9px 8px; border:0; border-radius:9px; background:transparent; color:inherit; text-align:left; line-height:1.85; cursor:pointer; }
+.bible-verse:hover,.bible-verse.selected { background:var(--surface, #f5f2ec); }
+.bible-verse sup { min-width:19px; padding-top:3px; color:var(--accent, #92774b); font-size:11px; font-weight:750; }
+.bible-verse span { font-size:16px; }
+.bible-selected-note { margin:8px 0 18px; padding:14px 16px; border-left:3px solid var(--accent, #92774b); border-radius:8px; background:var(--surface, #f5f2ec); }
+.bible-selected-note p { margin:6px 0 0; color:var(--muted, #777); font-size:13px; }
+.bible-passage-navigation { display:flex; justify-content:space-between; gap:12px; padding-top:16px; border-top:1px solid var(--border, #e5e0d7); }
+.bible-passage-navigation button:disabled { opacity:.45; cursor:not-allowed; }
+.bible-reader-empty,.bible-reader-loading { padding:34px 12px; color:var(--muted, #777); text-align:center; }
+.bible-reader-alert { margin:14px 0; padding:12px 15px; border:1px solid #e8c5bb; border-radius:12px; background:#fff7f4; color:#8b3e2b; font-size:14px; }
+.bible-reader-unpublished { max-width:700px; margin:24px auto; text-align:center; }
+.bible-reader-symbol { font-size:36px; }
+.bible-reader-unpublished h2 { margin:14px 0 10px; }
+.bible-reader-unpublished p { max-width:560px; margin:0 auto 16px; color:var(--muted, #777); line-height:1.7; }
+.bible-reader-status { display:inline-flex; align-items:center; gap:8px; margin:8px 0 14px; padding:8px 12px; border-radius:999px; background:var(--surface, #f5f2ec); font-size:13px; font-weight:650; }
+.bible-reader-status span { width:8px; height:8px; border-radius:50%; background:#c28a36; }
+.bible-reader-unpublished .bible-reader-small { font-size:12px; }
+@media(max-width:640px) {
+  .bible-reader-heading { align-items:flex-start; }
+  .bible-reader-mark { width:48px; height:48px; flex-basis:48px; border-radius:16px; font-size:24px; }
+  .bible-reader-controls { grid-template-columns:1fr; }
+  .bible-passage-title { flex-wrap:wrap; }
+  .bible-passage-title small { width:100%; margin-left:0; }
+  .bible-passage-navigation { flex-direction:column; }
+  .bible-passage-navigation button { width:100%; }
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import BibleReader from "./components/BibleReader.jsx";
 import { createClient } from "@supabase/supabase-js";
 import {
   Heart, BookOpen, MessageCircle, PenLine, Compass, Settings, Plus, Send,
@@ -451,8 +452,9 @@ function App() {
   };
 
   const navItems=[
-    ["home",HomeIcon,t.home],["chat",MessageCircle,t.chat],["verse",BookOpen,t.verse],
-    ["journal",PenLine,t.journal],["history",CalendarDays,t.history],["journey",Compass,t.journey],["settings",Settings,t.settings]
+    ["home",HomeIcon,t.home],["chat",MessageCircle,t.chat],["bible",BookOpen,"Read the Bible"],
+    ["verse",BookOpen,t.verse],["journal",PenLine,t.journal],["history",CalendarDays,t.history],
+    ["journey",Compass,t.journey],["settings",Settings,t.settings]
   ];
   function go(p){navigate(p);}
 
@@ -547,6 +549,7 @@ function App() {
             <button className="send-btn" disabled={!draft.trim()||busy}><Send size={18}/></button>
           </form><div className="composer-note">{t.composerSafety}</div>
         </section>}
+        {page==="bible"&&<BibleReader supabase={supabase}/>}
         {page==="verse"&&<section className="page narrow-page"><div className="eyebrow">{t.dailyPause}</div><h1>{t.verseTitle}</h1><p className="muted">{t.verseHint}</p><div className="big-verse"><div className="verse-ornament">✝</div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p>{t.verseDisclaimer}</p><button className="primary" onClick={()=>newChat("Please help me understand "+verse.ref+" and how I might apply it in my life.")}>{t.verseQuestion}<ChevronRight size={16}/></button></div><div className="verse-note"><BookOpen size={20}/><div><b>{t.readContext}</b><p className="muted">{t.readContextText}</p></div></div></section>}
         {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">{t.quietWrite}</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>{t.yourEntries}</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
         {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
