@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BookOpen, ChevronLeft, ChevronRight, Library, LockKeyhole } from "lucide-react";
 import "./BibleReader.css";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 150;
 
 export default function BibleReader({ supabase }) {
   const [versions, setVersions] = useState([]);
@@ -12,9 +13,10 @@ export default function BibleReader({ supabase }) {
   const [bookId, setBookId] = useState("");
   const [chapterId, setChapterId] = useState("");
   const [loading, setLoading] = useState(true);
+  const [chaptersLoading, setChaptersLoading] = useState(false);
   const [versesLoading, setVersesLoading] = useState(false);
   const [error, setError] = useState("");
-  const [selectedVerse, setSelectedVerse] = useState(null);
+  const [selectedVerseId, setSelectedVerseId] = useState("");
 
   const selectedBook = useMemo(
     () => books.find((book) => book.id === bookId) || null,
@@ -29,14 +31,28 @@ export default function BibleReader({ supabase }) {
     [versions, versionId]
   );
 
+  const oldTestamentBooks = useMemo(
+    () => books.filter((book) => book.testament === "old"),
+    [books]
+  );
+  const newTestamentBooks = useMemo(
+    () => books.filter((book) => book.testament === "new"),
+    [books]
+  );
+  const otherBooks = useMemo(
+    () => books.filter((book) => !["old", "new"].includes(book.testament)),
+    [books]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
-    async function initialise() {
+    async function loadCatalogue() {
       setLoading(true);
       setError("");
+
       if (!supabase) {
-        setError("The Bible database connection is not configured in this app yet.");
+        setError("The Supabase connection is not configured. Check the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY settings.");
         setLoading(false);
         return;
       }
@@ -54,20 +70,41 @@ export default function BibleReader({ supabase }) {
       ]);
 
       if (cancelled) return;
+
       if (versionResult.error || bookResult.error) {
-        setError(versionResult.error?.message || bookResult.error?.message || "Unable to load Bible catalogue.");
+        setError(
+          versionResult.error?.message ||
+          bookResult.error?.message ||
+          "Unable to load the Bible catalogue."
+        );
         setLoading(false);
         return;
       }
 
+      const availableBooks = bookResult.data || [];
       const availableVersions = versionResult.data || [];
+      setBooks(availableBooks);
       setVersions(availableVersions);
-      setBooks(bookResult.data || []);
-      if (availableVersions.length) setVersionId(availableVersions[0].id);
+
+      if (availableBooks.length) {
+        setBookId((current) =>
+          current && availableBooks.some((book) => book.id === current)
+            ? current
+            : availableBooks[0].id
+        );
+      }
+      if (availableVersions.length) {
+        setVersionId((current) =>
+          current && availableVersions.some((version) => version.id === current)
+            ? current
+            : availableVersions[0].id
+        );
+      }
+
       setLoading(false);
     }
 
-    initialise();
+    loadCatalogue();
     return () => { cancelled = true; };
   }, [supabase]);
 
@@ -78,8 +115,12 @@ export default function BibleReader({ supabase }) {
       setChapters([]);
       setChapterId("");
       setVerses([]);
-      setSelectedVerse(null);
+      setSelectedVerseId("");
+
       if (!supabase || !bookId) return;
+
+      setChaptersLoading(true);
+      setError("");
 
       const { data, error: queryError } = await supabase
         .from("bible_chapters")
@@ -88,14 +129,16 @@ export default function BibleReader({ supabase }) {
         .order("chapter_number");
 
       if (cancelled) return;
+
       if (queryError) {
         setError(queryError.message);
-        return;
+      } else {
+        const rows = data || [];
+        setChapters(rows);
+        if (rows.length) setChapterId(rows[0].id);
       }
 
-      const rows = data || [];
-      setChapters(rows);
-      if (rows.length) setChapterId(rows[0].id);
+      setChaptersLoading(false);
     }
 
     loadChapters();
@@ -107,14 +150,21 @@ export default function BibleReader({ supabase }) {
 
     async function loadVerses() {
       setVerses([]);
-      setSelectedVerse(null);
-      if (!supabase || !versionId || !chapterId) return;
+      setSelectedVerseId("");
+
+      // The catalogue and chapter navigation remain usable before publication.
+      // Do not request or expose unpublished WEBU verse text.
+      if (!supabase || !versionId || !chapterId) {
+        setVersesLoading(false);
+        return;
+      }
 
       setVersesLoading(true);
       setError("");
+
       const { data, error: queryError } = await supabase
         .from("bible_verses")
-        .select("id, verse_number, verse_text, source_verse_label")
+        .select("id, verse_number, verse_end_number, verse_text, source_verse_label")
         .eq("version_id", versionId)
         .eq("chapter_id", chapterId)
         .eq("is_published", true)
@@ -122,6 +172,7 @@ export default function BibleReader({ supabase }) {
         .limit(PAGE_SIZE);
 
       if (cancelled) return;
+
       if (queryError) {
         setError(queryError.message);
       } else {
@@ -134,19 +185,26 @@ export default function BibleReader({ supabase }) {
     return () => { cancelled = true; };
   }, [supabase, versionId, chapterId]);
 
-  const chooseChapter = (id) => {
-    setChapterId(id);
-    document.querySelector(".bible-reader")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  function changeChapter(direction) {
+    const index = chapters.findIndex((chapter) => chapter.id === chapterId);
+    const nextChapter = chapters[index + direction];
+    if (nextChapter) setChapterId(nextChapter.id);
+  }
 
-  const moveChapter = (direction) => {
-    const currentIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
-    const next = chapters[currentIndex + direction];
-    if (next) chooseChapter(next.id);
-  };
+  function verseLabel(verse) {
+    if (verse.source_verse_label) return verse.source_verse_label;
+    if (verse.verse_end_number && verse.verse_end_number > verse.verse_number) {
+      return `${verse.verse_number}–${verse.verse_end_number}`;
+    }
+    return verse.verse_number;
+  }
 
   if (loading) {
-    return <section className="page bible-reader"><div className="bible-reader-loading">Preparing your Bible library…</div></section>;
+    return (
+      <section className="page bible-reader">
+        <div className="bible-reader-loading">Preparing your Bible library…</div>
+      </section>
+    );
   }
 
   return (
@@ -155,112 +213,158 @@ export default function BibleReader({ supabase }) {
         <div>
           <div className="eyebrow">SCRIPTURE, AT YOUR OWN PACE</div>
           <h1>Read the Bible</h1>
-          <p className="muted">Explore the books and chapters of Scripture. Take your time with each passage.</p>
+          <p className="muted">Choose a book and chapter. Read thoughtfully, one passage at a time.</p>
         </div>
-        <div className="bible-reader-mark" aria-hidden="true">✝</div>
+        <div className="bible-reader-mark" aria-hidden="true"><BookOpen size={30} /></div>
       </div>
 
       {error && <div className="bible-reader-alert" role="alert">{error}</div>}
 
-      {versions.length === 0 ? (
-        <div className="bible-reader-unpublished">
-          <div className="bible-reader-symbol">📖</div>
-          <h2>Your Bible library is being prepared</h2>
-          <p>
-            The WEBU Bible has been imported and verified, but it is intentionally not published yet.
-            We will make the Scripture text available here after the final reader and content checks.
-          </p>
-          <div className="bible-reader-status"><span/> WEBU · Not yet published</div>
-          <p className="bible-reader-small">This protects the Bible text from being shown to visitors before the edition is ready.</p>
-        </div>
-      ) : (
-        <>
-          <div className="bible-reader-controls">
-            <label>
-              <span>Bible edition</span>
-              <select value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-                {versions.map((version) => (
-                  <option key={version.id} value={version.id}>{version.name} ({version.code})</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Book</span>
-              <select value={bookId} onChange={(event) => setBookId(event.target.value)}>
-                <option value="">Choose a book</option>
-                {books.map((book) => (
+      <div className="bible-reader-controls">
+        <label>
+          <span>Bible book</span>
+          <select
+            value={bookId}
+            onChange={(event) => setBookId(event.target.value)}
+            disabled={!books.length}
+          >
+            <option value="">Choose a book</option>
+            {oldTestamentBooks.length > 0 && (
+              <optgroup label="Old Testament">
+                {oldTestamentBooks.map((book) => (
                   <option key={book.id} value={book.id}>{book.name_en}</option>
                 ))}
-              </select>
-            </label>
-          </div>
+              </optgroup>
+            )}
+            {newTestamentBooks.length > 0 && (
+              <optgroup label="New Testament">
+                {newTestamentBooks.map((book) => (
+                  <option key={book.id} value={book.id}>{book.name_en}</option>
+                ))}
+              </optgroup>
+            )}
+            {otherBooks.length > 0 && (
+              <optgroup label="Other">
+                {otherBooks.map((book) => (
+                  <option key={book.id} value={book.id}>{book.name_en}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </label>
 
-          {bookId && chapters.length > 0 && (
-            <div className="bible-chapter-picker">
-              <div className="bible-chapter-label">Chapter</div>
-              <div className="bible-chapter-list">
-                {chapters.map((chapter) => (
+        <label>
+          <span>Bible edition</span>
+          <select
+            value={versionId}
+            onChange={(event) => setVersionId(event.target.value)}
+            disabled={!versions.length}
+          >
+            {versions.length === 0 ? (
+              <option value="">No published edition yet</option>
+            ) : versions.map((version) => (
+              <option key={version.id} value={version.id}>
+                {version.name} ({version.code})
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="bible-catalogue-summary">
+        <div className="bible-catalogue-count">
+          <Library size={17} />
+          <span><strong>{books.length}</strong> books in the catalogue</span>
+        </div>
+        <span className="bible-catalogue-note">Book and chapter navigation is available while the edition is being reviewed.</span>
+      </div>
+
+      <div className="bible-chapter-picker">
+        <div className="bible-chapter-picker-top">
+          <div>
+            <div className="bible-chapter-label">Choose a chapter</div>
+            <div className="bible-chapter-book">{selectedBook?.name_en || "Select a book"}</div>
+          </div>
+          {chaptersLoading && <span className="bible-inline-loading">Loading…</span>}
+        </div>
+        {chapters.length > 0 ? (
+          <div className="bible-chapter-list">
+            {chapters.map((chapter) => (
+              <button
+                type="button"
+                key={chapter.id}
+                className={chapter.id === chapterId ? "active" : ""}
+                onClick={() => setChapterId(chapter.id)}
+                aria-pressed={chapter.id === chapterId}
+              >
+                {chapter.chapter_number}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="bible-reader-empty bible-reader-empty-compact">
+            {bookId && !chaptersLoading ? "No chapters were found for this book." : "Choose a book to see its chapters."}
+          </div>
+        )}
+      </div>
+
+      <div className="bible-passage-card">
+        {!selectedBook ? (
+          <div className="bible-reader-empty">Choose a book to begin.</div>
+        ) : !selectedChapter ? (
+          <div className="bible-reader-empty">Choose a chapter to continue.</div>
+        ) : (
+          <>
+            <div className="bible-passage-title">
+              <div>
+                <div className="bible-passage-kicker">HOLY SCRIPTURE</div>
+                <h2>{selectedBook.name_en} {selectedChapter.chapter_number}</h2>
+              </div>
+              {selectedVersion && <small>{selectedVersion.name}</small>}
+            </div>
+
+            {versesLoading ? (
+              <div className="bible-reader-empty">Loading Scripture…</div>
+            ) : versions.length === 0 ? (
+              <div className="bible-reader-unpublished-inline">
+                <div className="bible-reader-lock"><LockKeyhole size={19}/></div>
+                <h3>The Scripture text is not published yet</h3>
+                <p>
+                  The WEBU edition has been imported and its structure verified.
+                  Its text will appear here after the final review and publication checks.
+                </p>
+                <span className="bible-reader-status"><i/> WEBU · Not yet published</span>
+              </div>
+            ) : verses.length === 0 ? (
+              <div className="bible-reader-empty">No published verses are available in this chapter.</div>
+            ) : (
+              <div className="bible-verse-list">
+                {verses.map((verse) => (
                   <button
                     type="button"
-                    key={chapter.id}
-                    className={chapter.id === chapterId ? "active" : ""}
-                    onClick={() => chooseChapter(chapter.id)}
-                    aria-pressed={chapter.id === chapterId}
+                    key={verse.id}
+                    className={"bible-verse " + (selectedVerseId === verse.id ? "selected" : "")}
+                    onClick={() => setSelectedVerseId(selectedVerseId === verse.id ? "" : verse.id)}
+                    aria-pressed={selectedVerseId === verse.id}
                   >
-                    {chapter.chapter_number}
+                    <sup>{verseLabel(verse)}</sup>
+                    <span>{verse.verse_text}</span>
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div className="bible-passage-card">
-            {!bookId ? (
-              <div className="bible-reader-empty">Choose a book to begin reading.</div>
-            ) : !chapterId ? (
-              <div className="bible-reader-empty">No chapters are available for this book.</div>
-            ) : versesLoading ? (
-              <div className="bible-reader-empty">Loading Scripture…</div>
-            ) : verses.length === 0 ? (
-              <div className="bible-reader-empty">
-                No published verses are available for this chapter yet.
-              </div>
-            ) : (
-              <>
-                <div className="bible-passage-title">
-                  <span>{selectedBook?.name_en}</span>
-                  <h2>{selectedChapter?.chapter_number}</h2>
-                  <small>{selectedVersion?.name}</small>
-                </div>
-                <div className="bible-verse-list">
-                  {verses.map((verse) => (
-                    <button
-                      type="button"
-                      key={verse.id}
-                      className={"bible-verse " + (selectedVerse?.id === verse.id ? "selected" : "")}
-                      onClick={() => setSelectedVerse(selectedVerse?.id === verse.id ? null : verse)}
-                      aria-pressed={selectedVerse?.id === verse.id}
-                    >
-                      <sup>{verse.verse_number}</sup>
-                      <span>{verse.verse_text}</span>
-                    </button>
-                  ))}
-                </div>
-                {selectedVerse && (
-                  <div className="bible-selected-note">
-                    <b>{selectedBook?.name_en} {selectedChapter?.chapter_number}:{selectedVerse.verse_number}</b>
-                    <p>Verse selected. In the next reader milestone, you will be able to save it, bookmark it, or ask your Bible companion about it.</p>
-                  </div>
-                )}
-                <div className="bible-passage-navigation">
-                  <button type="button" className="secondary" disabled={chapters[0]?.id === chapterId} onClick={() => moveChapter(-1)}>Previous chapter</button>
-                  <button type="button" className="secondary" disabled={chapters[chapters.length - 1]?.id === chapterId} onClick={() => moveChapter(1)}>Next chapter</button>
-                </div>
-              </>
             )}
-          </div>
-        </>
-      )}
+
+            <div className="bible-passage-navigation">
+              <button type="button" className="secondary" disabled={!chapters.length || chapters[0]?.id === chapterId} onClick={() => changeChapter(-1)}>
+                <ChevronLeft size={16}/> Previous chapter
+              </button>
+              <button type="button" className="secondary" disabled={!chapters.length || chapters[chapters.length - 1]?.id === chapterId} onClick={() => changeChapter(1)}>
+                Next chapter <ChevronRight size={16}/>
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }
