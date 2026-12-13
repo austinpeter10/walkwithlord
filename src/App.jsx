@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import MyBibleSpace from "./components/MyBibleSpace";
 import BibleReader from "./components/BibleReader.jsx";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -452,10 +453,15 @@ function App() {
   };
 
   const navItems=[
-    ["home",HomeIcon,t.home],["chat",MessageCircle,t.chat],["bible",BookOpen,"Read the Bible"],
-    ["verse",BookOpen,t.verse],["journal",PenLine,t.journal],["history",CalendarDays,t.history],
-    ["journey",Compass,t.journey],["settings",Settings,t.settings]
-  ];
+  ["home",HomeIcon,t.home],
+  ["chat",MessageCircle,t.chat],
+  ["verse",BookOpen,t.verse],
+  ["journal",PenLine,t.journal],
+  ["history",CalendarDays,t.history],
+  ["journey",Compass,t.journey],
+  ["myBible",Bookmark,"My Bible Space"],
+  ["settings",Settings,t.settings]
+];
   function go(p){navigate(p);}
 
   if(!data.completedOnboarding){
@@ -555,6 +561,7 @@ function App() {
         {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
         {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">{t.smallSteps}</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>{t.momentsSaved}</span></div><div><b>{data.journal.length}</b><span>{t.journalEntries}</span></div><div><b>{data.chats.length}</b><span>{t.conversations}</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> {t.momentRemember}</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">{t.journeyEmpty}</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
         {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
+        {page==="myBible" && (<MyBibleSpace />)}
       </div>
       <footer className="footer"><b className="free-footer">{t.freeFooter}</b><br/>{t.by}</footer>
     </main>
