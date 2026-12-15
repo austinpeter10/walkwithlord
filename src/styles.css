@@ -560,3 +560,189 @@ body{color:var(--ink);font-size:14px;line-height:1.55}
   .hero-simple-cross .cross-stem{width:9px !important}
   .hero-simple-cross .cross-arm{height:9px !important}
 }
+
+
+/* =========================================
+   WALK WITH LORD — RESPONSIVE SIDEBAR FIX
+   ========================================= */
+
+/* Keep sidebar within the screen height */
+.sidebar {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+}
+
+/* Keep branding and new conversation visible */
+.side-brand,
+.new-chat,
+.nav-label,
+.sidebar-bottom {
+  flex-shrink: 0;
+}
+
+/* Make navigation independently scrollable */
+.sidebar nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 3px 12px 0;
+  scrollbar-width: thin;
+  scrollbar-color: #c8b99f transparent;
+  overscroll-behavior: contain;
+}
+
+/* Make navigation easier to read and tap */
+.nav-link {
+  min-height: 46px;
+  padding: 11px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+/* Keep profile and privacy visible */
+.sidebar-bottom {
+  margin-top: auto;
+  background: #f1ece3;
+  padding-top: 5px;
+  border-top: 1px solid #e2d9cc;
+}
+
+/* Improve brand readability */
+.side-brand b {
+  font-size: 18px;
+}
+
+.side-brand small {
+  font-size: 11px;
+}
+
+/* Medium laptop and tablet */
+@media (max-width: 900px) {
+  .sidebar {
+    width: 235px;
+    padding-left: 13px;
+    padding-right: 13px;
+  }
+
+  .main {
+    margin-left: 235px;
+    width: calc(100% - 235px);
+  }
+
+  .nav-link {
+    font-size: 13px;
+  }
+}
+
+/* Mobile: use the existing slide-out menu */
+@media (max-width: 680px) {
+  .sidebar {
+    width: min(86vw, 300px);
+    height: 100dvh;
+    padding: 17px 14px 12px;
+    overflow: hidden;
+  }
+
+  .sidebar nav {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .nav-link {
+    min-height: 48px;
+    font-size: 14px;
+  }
+
+  .sidebar-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .main {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .mobile-menu,
+  .mobile-close {
+    min-width: 42px;
+    min-height: 42px;
+  }
+}
+
+
+
+/* Walk with LORD — responsive foundation (consolidated safety layer) */
+html { width:100%; min-width:320px; }
+body { width:100%; min-width:320px; overflow-x:clip; }
+#root, .app-shell, .main, .content, .page { min-width:0; max-width:100%; }
+.app-shell { width:100%; }
+.main { flex:1 1 auto; }
+.content { min-width:0; }
+.page > *, .content > *, .main > * { min-width:0; }
+img, video, canvas, svg { max-width:100%; }
+button, input, textarea, select { max-width:100%; }
+p, h1, h2, h3, small, span, label { overflow-wrap:anywhere; }
+.prompt-grid, .lower-grid, .journey-stats, .settings-card,
+.home-chat-card, .hero-panel, .daily-card, .note-card,
+.big-verse, .journal-editor, .entry-card, .history-item,
+.modal, .bible-reader, .bible-passage-card { min-width:0; max-width:100%; }
+.hero-panel { gap:clamp(10px, 2vw, 28px); }
+.hero-copy { min-width:0; max-width:min(100%, 560px); }
+.hero-panel h2, .hero-panel p { overflow-wrap:anywhere; }
+.home-composer { min-width:0; }
+.home-composer textarea, .chat-composer textarea,
+.journal-editor textarea { min-width:0; max-width:100%; }
+.bible-reader-controls > *, .bible-reading-preferences > * { min-width:0; }
+.bible-verse { min-width:0; }
+.bible-verse span { min-width:0; overflow-wrap:anywhere; word-break:normal; }
+.bible-transliteration-status { margin:10px 0; padding:10px 12px; border-radius:10px; background:#f3eee4; color:#6b563d; font-size:12px; line-height:1.55; }
+.bible-transliteration-status.is-error { background:#fff2ee; color:#8b3e2b; border:1px solid #e8c5bb; }
+
+@media (max-width: 1100px) {
+  .content { padding-left:clamp(16px, 3vw, 28px); padding-right:clamp(16px, 3vw, 28px); }
+}
+@media (max-width: 680px) {
+  .app-shell { display:block; width:100%; }
+  .main { width:100%; margin-left:0; }
+  .content { width:100%; padding:20px 14px 24px; }
+  .topbar { width:100%; min-width:0; padding-inline:12px; }
+  .breadcrumb { min-width:0; flex:1 1 auto; }
+  .top-actions { flex:0 0 auto; }
+  .hero-panel { align-items:flex-start; padding:22px 18px; }
+  .hero-copy { width:100%; max-width:100%; padding-right:clamp(0px, 8vw, 34px); }
+  .hero-panel h2, .hero-panel p { max-width:100%; }
+  .hero-cross { right:4px; margin:0; pointer-events:none; }
+  .prompt-grid, .lower-grid { grid-template-columns:minmax(0,1fr); }
+  .home-composer { grid-template-columns:minmax(0,1fr); }
+  .settings-row { min-width:0; flex-wrap:wrap; }
+  .settings-copy, .setting-copy { min-width:0; flex:1 1 180px; }
+  .bible-passage-card { padding:clamp(14px, 4vw, 22px); }
+  .bible-passage-title { min-width:0; }
+  .bible-passage-title small { overflow-wrap:anywhere; }
+  .bible-reading-preferences { align-items:stretch; }
+  .bible-reading-theme-control { max-width:100%; }
+  .bible-verse-card { padding-inline:0; }
+  .bible-verse { gap:8px; }
+  .bible-verse sup { min-width:20px; }
+  .bible-verse-actions { padding-left:26px; }
+}
+@media (max-width: 380px) {
+  .content { padding-inline:10px; }
+  .topbar { padding-inline:8px; gap:4px; }
+  .hero-panel { padding:18px 14px; }
+  .hero-copy { padding-right:0; }
+  .hero-panel h2 { font-size:clamp(20px, 6vw, 23px); }
+  .bible-passage-card { padding:13px 11px; }
+  .bible-reading-font-control { gap:6px; }
+  .bible-reading-font-control input { min-width:70px; }
+}
+@media (min-width: 681px) {
+  .main { min-width:0; }
+  .content { width:min(100%, 1440px); }
+}

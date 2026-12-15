@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import MyBibleSpace from "./components/MyBibleSpace";
-import BibleReader from "./components/BibleReader.jsx";
+import BibleReader from "./components/BibleReader";
+import LearningHub from "./components/LearningHub";
 import { createClient } from "@supabase/supabase-js";
 import {
   Heart, BookOpen, MessageCircle, PenLine, Compass, Settings, Plus, Send,
   Menu, X, Sun, Sparkles, LockKeyhole, LogIn, LogOut, Trash2, Bookmark,
   ChevronRight, ShieldCheck, Cross, CalendarDays, CircleHelp, UserRound,
   CheckCircle2, History, Globe2,
-  Languages, MoreHorizontal, Check, Cloud, Feather, ArrowLeft
+  Languages, MoreHorizontal, Check, Cloud, Feather, ArrowLeft, GraduationCap
 } from "lucide-react";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -72,6 +73,7 @@ const copy = {
     english:"English", hindi:"हिंदी", both:"Both · Hinglish",
     name:"What should we call you?", age:"Your age", gender:"Gender (optional)",
     continue:"Continue", start:"Begin my journey", guest:"Continue as guest",
+    readBible:"Read the Bible", learning:"Bible Learning", myBible:"My Bible Space",
     home:"Home", chat:"Bible chat", verse:"Daily verse", journal:"Prayer journal",
     history:"Conversations", journey:"Faith journey", settings:"Settings",
     greeting:"Hello", homeTitle:"What is on your heart today?",
@@ -162,6 +164,7 @@ const copy = {
     english:"English", hindi:"हिंदी", both:"दोनों · Hinglish",
     name:"हम आपको किस नाम से बुलाएँ?", age:"आपकी उम्र", gender:"लिंग (ज़रूरी नहीं)",
     continue:"आगे बढ़ें", start:"अपनी यात्रा शुरू करें", guest:"बिना अकाउंट आगे बढ़ें",
+    readBible:"बाइबल पढ़ें", learning:"बाइबल सीखें", myBible:"मेरी बाइबल स्पेस",
     home:"होम", chat:"बाइबल चैट", verse:"आज का वचन", journal:"प्रार्थना डायरी",
     history:"पुरानी बातचीत", journey:"विश्वास की यात्रा", settings:"सेटिंग्स",
     greeting:"नमस्ते", homeTitle:"आज आपके दिल में क्या चल रहा है?",
@@ -251,6 +254,7 @@ const copy = {
     english:"English", hindi:"हिंदी", both:"Both · Hinglish",
     name:"Hum aapko kis naam se bulayein?", age:"Aapki age", gender:"Gender (optional)",
     continue:"Continue", start:"Apni journey shuru karein", guest:"Guest ke roop mein continue karein",
+    readBible:"Bible padhein", learning:"Bible Learning", myBible:"Meri Bible Space",
     home:"Home", chat:"Bible chat", verse:"Daily verse", journal:"Prayer journal",
     history:"Conversations", journey:"Faith journey", settings:"Settings",
     greeting:"Hello", homeTitle:"Aaj aapke dil mein kya chal raha hai?",
@@ -315,6 +319,7 @@ const initial = () => ({
 function App() {
   const [data,setData] = useState(load() || initial());
   const [page,setPage] = useState(data.completedOnboarding ? "home" : "welcome");
+  const [bibleTarget,setBibleTarget] = useState(null);
   const [mobileNav,setMobileNav] = useState(false);
   const [draft,setDraft] = useState("");
   const [homeDraft,setHomeDraft] = useState("");
@@ -452,16 +457,20 @@ function App() {
     localStorage.removeItem(STORE);setData(initial());navigate("welcome");
   };
 
-  const navItems=[
-  ["home",HomeIcon,t.home],
-  ["chat",MessageCircle,t.chat],
-  ["verse",BookOpen,t.verse],
-  ["journal",PenLine,t.journal],
-  ["history",CalendarDays,t.history],
-  ["journey",Compass,t.journey],
-  ["myBible",Bookmark,"My Bible Space"],
-  ["settings",Settings,t.settings]
+  
+const navItems = [
+  ["home", HomeIcon, t.home],
+  ["verse", BookOpen, t.verse],
+  ["bible", BookOpen, t.readBible],
+  ["learning", GraduationCap, t.learning],
+  ["myBible", Bookmark, t.myBible],
+  ["chat", MessageCircle, t.chat],
+  ["history", CalendarDays, t.history],
+  ["journey", Compass, t.journey],
+  ["journal", PenLine, t.journal],
+  ["settings", Settings, t.settings]
 ];
+
   function go(p){navigate(p);}
 
   if(!data.completedOnboarding){
@@ -555,13 +564,15 @@ function App() {
             <button className="send-btn" disabled={!draft.trim()||busy}><Send size={18}/></button>
           </form><div className="composer-note">{t.composerSafety}</div>
         </section>}
-        {page==="bible"&&<BibleReader supabase={supabase}/>}
+        {page==="bible"&&<BibleReader supabase={supabase} appLanguage={data.lang || "en"} targetReference={bibleTarget}/> }
+        {page==="learning"&&<LearningHub supabase={supabase} appLanguage={data.lang || "en"} onLanguageChange={value=>update(d=>({...d,lang:value}))} onOpenBible={reference=>{setBibleTarget(reference);go("bible");}}/>}
         {page==="verse"&&<section className="page narrow-page"><div className="eyebrow">{t.dailyPause}</div><h1>{t.verseTitle}</h1><p className="muted">{t.verseHint}</p><div className="big-verse"><div className="verse-ornament">✝</div><div className="verse-quote">“{verse[lang]}”</div><b>{verse.ref}</b><p>{t.verseDisclaimer}</p><button className="primary" onClick={()=>newChat("Please help me understand "+verse.ref+" and how I might apply it in my life.")}>{t.verseQuestion}<ChevronRight size={16}/></button></div><div className="verse-note"><BookOpen size={20}/><div><b>{t.readContext}</b><p className="muted">{t.readContextText}</p></div></div></section>}
         {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">{t.quietWrite}</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>{t.yourEntries}</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
         {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
         {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">{t.smallSteps}</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>{t.momentsSaved}</span></div><div><b>{data.journal.length}</b><span>{t.journalEntries}</span></div><div><b>{data.chats.length}</b><span>{t.conversations}</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> {t.momentRemember}</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">{t.journeyEmpty}</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
         {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
-        {page==="myBible" && (<MyBibleSpace />)}
+        {page==="myBible" && (<MyBibleSpace appLanguage={lang} onContinueReading={() => go("bible")}/>)}
+        
       </div>
       <footer className="footer"><b className="free-footer">{t.freeFooter}</b><br/>{t.by}</footer>
     </main>
