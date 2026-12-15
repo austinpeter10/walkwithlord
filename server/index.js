@@ -242,55 +242,90 @@ const knowledge = {
   }
 };
 
-function buildLocalReply(message, language, profile = {}) {
+
+function buildLocalReply(message, language, profile = {}, history = []) {
   const lang = ["en", "hi", "both"].includes(language) ? language : "en";
-  const text = String(message || "").toLowerCase().normalize("NFKC");
+  const text = String(message || "").toLowerCase().normalize("NFKC").trim();
   const name = typeof profile?.name === "string" ? profile.name.trim().slice(0, 50) : "";
   const greet = (key) => `${name ? `${name}, ` : ""}${greetingReplies[lang][key]}`;
-  // Match Latin-script greetings with word boundaries, but match Devanagari
-  // phrases separately: JavaScript \b does not reliably create word
-  // boundaries for Devanagari characters.
-  const latinPraise = /\b(praise the lord|hallelujah|amen|god bless)\b/i.test(text);
-  const hindiPraise = /(प्रभु\s*की\s*स्तुति(?:\s*हो)?|परमेश्वर\s*की\s*स्तुति(?:\s*हो)?|जय\s*मसीह\s*की|प्रभु\s*यीशु\s*की\s*जय|हालेलूयाह|हल्लेलूयाह|आमीन)/u.test(text);
-  const hinglishPraise = /\b(prabhu ki stuti|parmeshwar ki stuti|jai masih ki|prabhu yeshu ki jai)\b/i.test(text);
+  const recent = Array.isArray(history) ? history.slice(-12) : [];
+  const lastAssistant = [...recent].reverse().find(m => m?.role === "assistant" && typeof m.content === "string")?.content || "";
+  const lastUser = [...recent].reverse().find(m => m?.role === "user" && typeof m.content === "string")?.content || "";
+  const latinPraise = /^(praise the lord|hallelujah|amen|god bless you?)[!.\s]*$/i.test(text);
+  const hindiPraise = /^(प्रभु\s*की\s*स्तुति(?:\s*हो)?|परमेश्वर\s*की\s*स्तुति(?:\s*हो)?|जय\s*मसीह\s*की|प्रभु\s*यीशु\s*की\s*जय|हालेलूयाह|हल्लेलूयाह|आमीन)[!।\s]*$/u.test(text);
+  const hinglishPraise = /^(prabhu ki stuti|parmeshwar ki stuti|jai masih ki|prabhu yeshu ki jai)[!.\s]*$/i.test(text);
   if (latinPraise || hindiPraise || hinglishPraise) {
-    const key = /\b(god bless)\b/i.test(text) ? "blessing" : "praise";
+    const key = /god bless/i.test(text) ? "blessing" : "praise";
     return { reply: greet(key), references: [], intent: "greeting" };
   }
   if (/^(hi|hello|hey|namaste|नमस्ते|हेलो|नमस्कार)[!.\s]*$/i.test(text)) {
     return { reply: greet("hello"), references: [], intent: "greeting" };
   }
+
   const intents = [
-    ["salvation", /salvation|saved|उद्धार|मोक्ष/],
-    ["forgiveness", /forgiv|क्षमा|माफ|maaf/],
-    ["anxiety", /anx|worr|fear|stress|चिंता|डर|घबराहट/],
-    ["suffering", /suffer|pain|grief|brokenheart|दुःख|दर्द|पीड़ा|टूटे मन/],
-    ["prayer", /pray|prayer|प्रार्थना|दुआ/],
-    ["faith", /faith|believ|trust god|विश्वास|भरोसा/],
-    ["love", /\blove\b|प्रेम|प्यार/],
-    ["hope", /\bhope\b|आशा|उम्मीद/],
+    ["salvation", /salvation|saved|born again|eternal life|उद्धार|मोक्ष|नया जन्म/],
+    ["forgiveness", /forgiv|forgive|resent|क्षमा|माफ|maaf|बदला/],
+    ["anxiety", /anx|worr|fear|stress|panic|overthink|चिंता|डर|घबराहट|तनाव/],
+    ["suffering", /suffer|pain|grief|loss|brokenheart|lonely|दुःख|दर्द|पीड़ा|अकेला|टूटे मन/],
+    ["prayer", /pray|prayer|talk to god|प्रार्थना|दुआ|परमेश्वर से बात/],
+    ["faith", /faith|believ|trust god|doubt|विश्वास|भरोसा|संदेह/],
+    ["love", /\blove\b|relationship|marriage|प्यार|प्रेम|रिश्ता|विवाह/],
+    ["hope", /\bhope\b|future|discourag|आशा|उम्मीद|भविष्य|निराश/],
   ];
-  const match = intents.find(([, pattern]) => pattern.test(text));
+  let match = intents.find(([, pattern]) => pattern.test(text));
+
+  // Short follow-ups inherit the last topic instead of being treated as a new question.
+  const followUp = /^(why|how|what about|explain|tell me more|can you explain|and then|what should i do|example|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i.test(text) || text.length < 34;
+  if (!match && followUp && lastUser) {
+    const prior = intents.find(([, pattern]) => pattern.test(lastUser.toLowerCase()));
+    if (prior) match = prior;
+  }
+
   if (match) {
     const item = knowledge[lang][match[0]];
-    const refs = item.text.match(/(?:Hebrews|Philippians|1 John|Romans|Psalm|Ephesians|इब्रानियों|फिलिप्पियों|यूहन्ना|रोमियों|भजन संहिता|इफिसियों)\s+[0-9]+(?::[0-9]+(?:[–-][0-9]+)?)?/gi) || [];
-    return { reply: `${item.title}\n\n${item.text}\n\n${lang === "hi" ? "आप चाहें तो इस विषय पर एक और सवाल पूछ सकते हैं।" : lang === "both" ? "Aap chahein toh is topic par ek follow-up question pooch sakte hain." : "You can ask a follow-up question about this topic if you wish."}`, references: refs, intent: match[0] };
+    let body = item.text;
+    const refs = body.match(/(?:Hebrews|Philippians|1 John|Romans|Psalm|Ephesians|Matthew|इब्रानियों|फिलिप्पियों|यूहन्ना|रोमियों|भजन संहिता|इफिसियों|मत्ती)\s+[0-9]+(?::[0-9]+(?:[–-][0-9]+)?)?/gi) || [];
+    const priorText = recent.map(m => String(m?.content || "")).join(" ").toLowerCase();
+    const alreadyUsed = refs.some(ref => priorText.includes(ref.toLowerCase()));
+    if (alreadyUsed && refs.length) {
+      body = body.replace(new RegExp(refs[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+        lang === "hi" ? "पहले चर्चा किए गए बाइबल के अंश" : lang === "both" ? "Bible ka woh passage jiska humne pehle zikr kiya" : "the passage we discussed earlier");
+    }
+    const opening = followUp && lastAssistant
+      ? (lang === "hi" ? "हाँ, इसे थोड़ा और सरल तरीके से देखें।" : lang === "both" ? "Haan, ise thoda aur simply samajhte hain." : "Let's look at that a little more closely.")
+      : "";
+    const closing = lang === "hi" ? "आप चाहें तो अपनी परिस्थिति बताइए; हम इसे साथ में समझ सकते हैं।"
+      : lang === "both" ? "Aap chahein toh apni situation bata sakte hain; hum isse saath mein samajh sakte hain."
+      : "If you tell me a little about your situation, we can explore how this applies.";
+    return { reply: `${opening ? opening + "\n\n" : ""}${item.title}\n\n${body}\n\n${closing}`, references: alreadyUsed ? [] : refs, intent: match[0] };
   }
+
+  // A natural conversational response for personal sharing, without a repeated "thank you" template.
+  const emotional = /sad|hurt|upset|tired|lonely|afraid|scared|confused| परेशान|दुखी|आहत|थका|अकेला|डर|उलझन/.test(text);
+  if (emotional) {
+    const reply = lang === "hi"
+      ? "यह सुनकर लगता है कि आप कठिन समय से गुजर रहे हैं। आपको अपनी बात सही शब्दों में कहने की ज़रूरत नहीं है। अभी सबसे ज़्यादा क्या भारी लग रहा है?"
+      : lang === "both"
+      ? "Lagta hai aap ek difficult time se guzar rahe hain. Perfect words ki zaroorat nahi hai. Abhi sabse zyada kya heavy feel ho raha hai?"
+      : "It sounds like things have been difficult. You don't need to find perfect words here. What has been weighing on you the most?";
+    return { reply, references: [], intent: "emotional_support" };
+  }
+
   const unknown = {
-    en: "Thank you for your question. Our Bible knowledge library is still growing, and I don't want to guess or give you an unreliable answer. Try asking about faith, prayer, love, hope, forgiveness, salvation, anxiety or suffering. You can also include a Bible reference you would like to explore.",
-    hi: "आपके सवाल के लिए धन्यवाद। हमारी बाइबल ज्ञान लाइब्रेरी अभी विकसित हो रही है। मैं अनुमान लगाकर गलत जानकारी नहीं देना चाहता। आप विश्वास, प्रार्थना, प्रेम, आशा, क्षमा, उद्धार, चिंता या दुःख के बारे में पूछ सकते हैं।",
-    both: "Aapke question ke liye thank you. Hamari Bible knowledge library abhi grow ho rahi hai, isliye main guess karke unreliable answer nahi dena chahta. Aap faith, prayer, love, hope, forgiveness, salvation, anxiety ya suffering ke baare mein pooch sakte hain.",
+    en: "I may need a little more context to answer that well. Are you asking what the Bible teaches about it, or how it connects with something happening in your life?",
+    hi: "मैं इसे सही तरह समझना चाहता हूँ। क्या आप जानना चाहते हैं कि बाइबल इस विषय में क्या सिखाती है, या यह आपकी जीवन की किसी परिस्थिति से कैसे जुड़ता है?",
+    both: "Main aapki baat sahi samajhna chahta hoon. Aap Bible is topic ke baare mein kya sikhati hai yeh pooch rahe hain, ya yeh aapki personal situation se kaise juda hai?",
   };
-  return { reply: unknown[lang], references: [], intent: "not_found" };
+  return { reply: unknown[lang], references: [], intent: "clarify" };
 }
 
 app.post("/api/chat", (req, res) => {
-  const { message, language = "en", profile = {} } = req.body || {};
+  const { message, language = "en", profile = {}, history = [] } = req.body || {};
   if (typeof message !== "string" || !message.trim() || message.length > 8000) {
     return res.status(400).json({ error: "A message between 1 and 8000 characters is required." });
   }
   try {
-    const result = buildLocalReply(message.trim(), language, profile);
+    const result = buildLocalReply(message.trim(), language, profile, history);
     return res.set("Cache-Control", "no-store").json(result);
   } catch (error) {
     console.error("Local Bible companion failed:", error?.message || error);
