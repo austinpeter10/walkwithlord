@@ -1,4 +1,0 @@
-# Add this to the backend .env only when you need local draft preview.
-WWL_ENABLE_LOCAL_BIBLE_PREVIEW=true
-# SUPABASE_URL and SUPABASE_SECRET_KEY (or SUPABASE_SERVICE_ROLE_KEY)
-# must be configured in the backend environment only. Never use VITE_ for secrets.
