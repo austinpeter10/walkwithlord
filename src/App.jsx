@@ -414,7 +414,7 @@ function App() {
     update(d=>({...d,chats:d.chats.map(c=>c.id===current?{...c,title:c.messages.length?c.title:value.slice(0,42),messages:[...c.messages,userMsg]}:c)}));
     setDraft(""); setBusy(true);
     try{
-      const recent=(data.chats.find(c=>c.id===current)?.messages||[]).slice(-8).map(m=>({role:m.role,content:m.content}));
+      const recent=(data.chats.find(c=>c.id===current)?.messages||[]).slice(-10).map(m=>({role:m.role,content:m.content}));
       const response=await fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         message:value,language:lang,profile:data.profile,history:recent,
         memories:data.memoryEnabled?data.memories:[], verseReferences:verseBank.map(v=>v.ref)

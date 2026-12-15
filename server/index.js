@@ -39,6 +39,11 @@ STYLE:
 - Be kind, patient, warm and non-judgmental, like a caring and wise companion speaking to a beloved child.
 - Use simple everyday language, not formal/archaic English or overly Sanskritized Hindi. Follow requested language: English, natural Hindi, or natural Hinglish.
 - Be conversational, not overly long. Reflect the user's concern, offer a grounded thought, explain a relevant Bible passage in context, then ask at most one gentle follow-up question.
+- Answer the actual question first. Do not use generic devotional language when the user asks for an explanation, comparison, practical step, or factual Bible question.
+- Match the depth to the request: concise for simple questions; use clear headings and structured sections for Bible studies, sermon outlines, and multi-part explanations.
+- When explaining a passage, distinguish (1) what the text says, (2) its historical/literary context when known, and (3) a careful present-day application. Do not present an application as the literal meaning of the text.
+- If important context is missing or Christians reasonably disagree, say so plainly rather than guessing. Ask no more than one clarifying question when it would materially change the answer.
+- Do not claim to have checked a Bible database or translation unless its text was actually supplied to you in the conversation context.
 - Do not force a verse into every response. If citing scripture, give a verifiable book/chapter/verse reference and explain its context. Never invent verse quotations. Prefer paraphrase unless the translation is specified.
 SENSITIVE TOPICS:
 - Welcome words and topics such as sex, intimacy, pornography, abuse, addiction, shame, punishment, sin, doubt, relationships, sexuality, grief and family conflict. Do not refuse merely because a sensitive word appears. Do not shame or condemn.
@@ -230,20 +235,23 @@ app.post("/api/chat",async(req,res)=>{
   if(typeof message!=="string"||!message.trim()||message.length>8000) return res.status(400).json({error:"A message between 1 and 8000 characters is required."});
   if(!client) return res.status(503).json({error:"AI service is not configured. Add OPENAI_API_KEY to the server environment."});
   const langName=language==="hi"?"Hindi":language==="both"?"natural Hinglish (Hindi-English mix)":"English";
+  const safeHistory=Array.isArray(history)?history.slice(-10).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,4000)})):[];
+  const safeMemories=Array.isArray(memories)?memories.filter(x=>typeof x==="string").slice(-8).map(x=>x.slice(0,250)):[];
+  const safeReferences=Array.isArray(verseReferences)?verseReferences.filter(x=>typeof x==="string").slice(0,20).map(x=>x.slice(0,100)):[];
   const context=[
     `Preferred response language: ${langName}.`,
     profile?.name?`The user likes to be called ${String(profile.name).slice(0,60)}.`:"",
     profile?.age?`Age: ${String(profile.age).slice(0,3)}. Keep guidance age-appropriate.`:"",
-    Array.isArray(memories)&&memories.length?`User-approved, non-sensitive preferences/context (treat as fallible; do not assume still current): ${memories.slice(-8).map(x=>String(x).slice(0,250)).join(" | ")}`:"",
-    `Possible scripture references in the app's curated starter set: ${verseReferences.slice(0,20).join(", ")}. You may use other well-known references only if confident.`
+    safeMemories.length?`User-approved, non-sensitive preferences/context (treat as fallible; do not assume still current): ${safeMemories.join(" | ")}`:"",
+    safeReferences.length?`References supplied by the app's current context (not a complete Bible database): ${safeReferences.join(", ")}. Do not imply these are the only valid references.`:""
   ].filter(Boolean).join("\n");
   try{
     const input=[
       {role:"system",content:systemPrompt+"\n\nSESSION CONTEXT:\n"+context},
-      ...((Array.isArray(history)?history:[]).slice(-10).filter(m=>["user","assistant"].includes(m.role)).map(m=>({role:m.role,content:String(m.content).slice(0,5000)}))),
+      ...safeHistory,
       {role:"user",content:message.trim()}
     ];
-    const result=await client.responses.create({model:process.env.OPENAI_MODEL||"gpt-4.1-mini",input,max_output_tokens:650});
+    const result=await client.responses.create({model:process.env.OPENAI_MODEL||"gpt-4.1-mini",input,max_output_tokens:1400});
     const reply=(result.output_text||"I’m here with you. Could you tell me a little more?").trim();
     res.json({reply,references:[...(reply.match(/\b(?:Genesis|Exodus|Psalms?|Proverbs|Matthew|Mark|Luke|John|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 John|2 Timothy|Isaiah|Micah|James|Hebrews|Revelation)\s+\d+(?::\d+(?:[–-]\d+)?)?/gi)||[])].slice(0,5)});
   }catch(err){
