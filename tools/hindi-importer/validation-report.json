@@ -1,0 +1,10 @@
+{
+  "version_code": "IRVHIN",
+  "script_code": "hinglish-natural",
+  "records": 31104,
+  "unique_positions": 31104,
+  "book_count": 66,
+  "chapter_count": 1189,
+  "source_text_sha256_present": true,
+  "note": "Automated transliteration draft. Requires native Hindi speaker review, especially names, theological vocabulary, and pronunciation conventions."
+}

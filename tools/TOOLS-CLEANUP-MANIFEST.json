@@ -1,0 +1,34 @@
+{
+  "source_archive": "tools.zip",
+  "included_files": [
+    "tools/README.md",
+    "tools/hindi-importer/README.md",
+    "tools/hindi-importer/VERIFY-AFTER-IMPORT.sql",
+    "tools/hindi-importer/hinglish/README.md",
+    "tools/hindi-importer/hinglish/bible_verse_transliterations.sql",
+    "tools/hindi-importer/hinglish/generate_hinglish.py",
+    "tools/hindi-importer/hinglish/import_hinglish_to_supabase.py",
+    "tools/hindi-importer/hinglish/release-candidate-v1/hindi-hinglish-release-candidate-v1.jsonl",
+    "tools/hindi-importer/hinglish/release-candidate-v1/validation-report.json",
+    "tools/hindi-importer/hinglish/validation-report.json",
+    "tools/hindi-importer/import_hindi.py",
+    "tools/hindi-importer/import_irvh_hindi.py",
+    "tools/hindi-importer/validate_hindi.py",
+    "tools/hindi-importer/validation-report.json",
+    "tools/webu-importer/README.md",
+    "tools/webu-importer/VALIDATION-STATUS.md",
+    "tools/webu-importer/import_webu.py",
+    "tools/webu-importer/import_webu_supabase_v7.py",
+    "tools/webu-importer/prepare-webu-version.sql",
+    "tools/webu-importer/webu-books.csv",
+    "tools/webu-importer/webu-validation-report.json"
+  ],
+  "removed_categories": [
+    "duplicate copies of Hinglish generator, importer, SQL, README, JSONL and reports",
+    "generated Hindi staging exports and CSV/JSON outputs",
+    "generated WEBU staging chapters, verses and marker JSON exports",
+    "large intermediate Hinglish draft JSONL duplicate"
+  ],
+  "important_runtime_path": "tools/hindi-importer/hinglish/release-candidate-v1/hindi-hinglish-release-candidate-v1.jsonl",
+  "note": "This is a curated tools-only archive, not a full application ZIP."
+}
