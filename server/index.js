@@ -68,7 +68,7 @@ app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:!!client}));
 // This route is disabled in production and requires a loopback host/origin.
 app.get("/api/dev/bible-versions", requireLocalPreview, async (_req, res) => {
   const { data, error } = await adminSupabase.from("bible_versions")
-    .select("id, code, name, language_code, edition")
+    .select("id, code, name, language_code, edition, is_published")
     .eq("code", "IRVHIN").eq("is_published", false).limit(1);
   if (error) return res.status(502).json({ error: "Could not load the local Hindi preview." });
   res.set("Cache-Control", "no-store").json(data || []);
