@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   BookOpen, Bookmark, Check, ChevronLeft, ChevronRight, Copy,
-  Highlighter, Library, LockKeyhole, Sun, Moon, Type
+  Highlighter, LockKeyhole, Sun, Moon, Type
 } from "lucide-react";
 import "./BibleReader.css";
 
@@ -136,6 +136,14 @@ export default function BibleReader({ supabase, appLanguage = "en", targetRefere
   useEffect(() => {
     localStorage.setItem("walkwithlord:reader-theme", readingTheme);
   }, [readingTheme]);
+
+  // Hinglish must always use the Hindi Bible edition so Roman-script
+  // transliterations are shown instead of English WEBU verses.
+  useEffect(() => {
+    if (appLanguage !== "both" || !versions.length) return;
+    const hindiEdition = versions.find((version) => version.language_code === "hi");
+    if (hindiEdition && versionId !== hindiEdition.id) setVersionId(hindiEdition.id);
+  }, [appLanguage, versions, versionId]);
 
   const selectedBook = useMemo(() => books.find((book) => book.id === bookId) || null, [books, bookId]);
   const selectedChapter = useMemo(() => chapters.find((chapter) => chapter.id === chapterId) || null, [chapters, chapterId]);
@@ -411,26 +419,14 @@ export default function BibleReader({ supabase, appLanguage = "en", targetRefere
         {newTestamentBooks.length > 0 && <optgroup label={tx.new}>{newTestamentBooks.map((b) => <option key={b.id} value={b.id}>{displayBookName(b)}</option>)}</optgroup>}
         {otherBooks.length > 0 && <optgroup label={tx.other}>{otherBooks.map((b) => <option key={b.id} value={b.id}>{displayBookName(b)}</option>)}</optgroup>}
       </select></label>
-      <label><span>{tx.edition}</span><select value={versionId} onChange={(e) => {
-        const nextId = e.target.value;
-        setVersionId(nextId);
-        try {
-          const preferences = JSON.parse(localStorage.getItem("walkwithlord:bible-edition-preference:v1") || "{}");
-          localStorage.setItem("walkwithlord:bible-edition-preference:v1", JSON.stringify({ ...preferences, [appLanguage]: nextId }));
-        } catch {
-          // Edition selection still works for this session if local storage is unavailable.
-        }
-      }} disabled={!versions.length}>
-        {versions.length === 0 ? <option value="">{tx.noEdition}</option> : versions.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.code})</option>)}
-      </select></label>
     </div>
-    <div className="bible-catalogue-summary"><div className="bible-catalogue-count"><Library size={17}/><span><strong>{books.length}</strong> {tx.catalogue}</span></div><span className="bible-catalogue-note">{tx.savedLocal}</span></div>
+    <div className="bible-catalogue-summary"><span className="bible-catalogue-note">{tx.savedLocal}</span></div>
     <div className="bible-chapter-picker"><div className="bible-chapter-picker-top"><div><div className="bible-chapter-label">{tx.chapter}</div><div className="bible-chapter-book">{displayBookName(selectedBook) || tx.selectBook}</div></div>{chaptersLoading && <span className="bible-inline-loading">{tx.loadingShort}</span>}</div>
       {chapters.length ? <div className="bible-chapter-list">{chapters.map((chapter) => <button type="button" key={chapter.id} className={`${chapter.id === chapterId ? "active" : ""} ${saved.completedChapters.includes(`${versionId}:${bookId}:${chapter.chapter_number}`) ? "completed" : ""}`} onClick={() => setChapterId(chapter.id)} aria-pressed={chapter.id === chapterId}>{chapter.chapter_number}</button>)}</div> : <div className="bible-reader-empty bible-reader-empty-compact">{bookId && !chaptersLoading ? tx.noChapters : tx.chooseChapters}</div>}
     </div>
     <div className="bible-passage-card">
       {!selectedBook ? <div className="bible-reader-empty">{tx.begin}</div> : !selectedChapter ? <div className="bible-reader-empty">{tx.continue}</div> : <>
-        <div className="bible-passage-title"><div><div className="bible-passage-kicker">{tx.holy}</div><h2>{displayBookName(selectedBook)} {selectedChapter.chapter_number}</h2></div>{selectedVersion && <small>{selectedVersion.name}</small>}</div>
+        <div className="bible-passage-title"><div><div className="bible-passage-kicker">{tx.holy}</div><h2>{displayBookName(selectedBook)} {selectedChapter.chapter_number}</h2></div></div>
         <div className="bible-reading-preferences" aria-label={tx.preferences}>
           <div className="bible-reading-font-control">
             <Type size={16} aria-hidden="true" />
