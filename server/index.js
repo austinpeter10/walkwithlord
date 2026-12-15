@@ -247,8 +247,14 @@ function buildLocalReply(message, language, profile = {}) {
   const text = String(message || "").toLowerCase().normalize("NFKC");
   const name = typeof profile?.name === "string" ? profile.name.trim().slice(0, 50) : "";
   const greet = (key) => `${name ? `${name}, ` : ""}${greetingReplies[lang][key]}`;
-  if (/\b(praise the lord|hallelujah|amen|जय मसीह|प्रभु की स्तुति|प्रभु यीशु की जय|god bless)\b/i.test(text)) {
-    const key = /god bless/i.test(text) ? "blessing" : "praise";
+  // Match Latin-script greetings with word boundaries, but match Devanagari
+  // phrases separately: JavaScript \b does not reliably create word
+  // boundaries for Devanagari characters.
+  const latinPraise = /\b(praise the lord|hallelujah|amen|god bless)\b/i.test(text);
+  const hindiPraise = /(प्रभु\s*की\s*स्तुति(?:\s*हो)?|परमेश्वर\s*की\s*स्तुति(?:\s*हो)?|जय\s*मसीह\s*की|प्रभु\s*यीशु\s*की\s*जय|हालेलूयाह|हल्लेलूयाह|आमीन)/u.test(text);
+  const hinglishPraise = /\b(prabhu ki stuti|parmeshwar ki stuti|jai masih ki|prabhu yeshu ki jai)\b/i.test(text);
+  if (latinPraise || hindiPraise || hinglishPraise) {
+    const key = /\b(god bless)\b/i.test(text) ? "blessing" : "praise";
     return { reply: greet(key), references: [], intent: "greeting" };
   }
   if (/^(hi|hello|hey|namaste|नमस्ते|हेलो|नमस्कार)[!.\s]*$/i.test(text)) {
