@@ -76,9 +76,34 @@ export default function LearningHub({ supabase, appLanguage="en", onOpenBible, o
   const [lessonRefs,setLessonRefs] = useState([]);
   const [topicContent,setTopicContent] = useState(null);
   const [topicRefs,setTopicRefs] = useState([]);
+  const [localizedBookNames,setLocalizedBookNames] = useState({});
   const [loading,setLoading] = useState(true);
   const [detailLoading,setDetailLoading] = useState(false);
   const [error,setError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function loadLocalizedBookNames() {
+      if (!supabase || languageCode === "en") {
+        setLocalizedBookNames({});
+        return;
+      }
+      const { data, error: namesError } = await supabase
+        .from("bible_book_names")
+        .select("book_id,name")
+        .eq("language_code", languageCode);
+      if (!alive) return;
+      if (namesError) {
+        // Keep canonical English labels as a safe fallback if localization
+        // data is temporarily unavailable; Bible navigation remains intact.
+        setLocalizedBookNames({});
+        return;
+      }
+      setLocalizedBookNames(Object.fromEntries((data || []).map(row => [row.book_id, row.name])));
+    }
+    loadLocalizedBookNames();
+    return () => { alive = false; };
+  }, [supabase, languageCode]);
 
   useEffect(() => {
     // Never leave content from the previous language visible while the new
@@ -209,7 +234,7 @@ export default function LearningHub({ supabase, appLanguage="en", onOpenBible, o
     const [content,refs]=await Promise.all([
       supabase.from("learning_topic_content").select("title,description,study_guide_json,status")
         .eq("topic_id",topic.id).eq("language_code",languageCode).eq("status","published").maybeSingle(),
-      supabase.from("learning_topic_scripture_refs").select("id,chapter_number,verse_start,verse_end,reference_role,sort_order,bible_books(name_en,stable_code)")
+      supabase.from("learning_topic_scripture_refs").select("id,book_id,chapter_number,verse_start,verse_end,reference_role,sort_order,bible_books(name_en,stable_code)")
         .eq("topic_id",topic.id).order("sort_order")
     ]);
     if (content.error||refs.error) setError(content.error?.message||refs.error?.message||"Unable to load topic.");
@@ -223,7 +248,11 @@ export default function LearningHub({ supabase, appLanguage="en", onOpenBible, o
     return Object.entries(body).map(([heading,text])=>({heading,body:text}));
   },[lessonContent]);
 
-  const refLabel = (r) => `${r.bible_books?.name_en || "Bible"} ${r.chapter_number}:${r.verse_start}${r.verse_end!==r.verse_start?`–${r.verse_end}`:""}`;
+  const refLabel = (r) => {
+    const localizedName = r.book_id ? localizedBookNames[r.book_id] : "";
+    const bookName = localizedName || r.bible_books?.name_en || "Bible";
+    return `${bookName} ${r.chapter_number}:${r.verse_start}${r.verse_end!==r.verse_start?`–${r.verse_end}`:""}`;
+  };
   const pathTitle = (path) => path.content?.title || t.guided;
   const pathDescription = (path) => path.content?.description || t.guidedSub;
   const openReference = (r) => onOpenBible?.({

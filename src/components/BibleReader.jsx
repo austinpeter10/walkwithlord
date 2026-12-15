@@ -179,7 +179,7 @@ export default function BibleReader({ supabase, appLanguage = "en", targetRefere
       setLoading(true); setError("");
       if (!supabase) { setError("The Supabase connection is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY."); setLoading(false); return; }
       const [versionResult, bookResult] = await Promise.all([
-        supabase.from("bible_versions").select("id, code, name, language_code, edition").eq("is_published", true).order("name"),
+        supabase.from("bible_versions").select("id, code, name, language_code, edition, is_published").eq("is_published", true).order("name"),
         supabase.from("bible_books").select("id, stable_code, name_en, abbreviation, testament, display_order").order("display_order")
       ]);
       if (cancelled) return;
@@ -284,7 +284,7 @@ export default function BibleReader({ supabase, appLanguage = "en", targetRefere
       setVersesLoading(true); setError("");
       let data = null;
       let queryError = null;
-      if (selectedVersion?.code === "IRVHIN" && import.meta.env.DEV) {
+      if (selectedVersion?.code === "IRVHIN" && import.meta.env.DEV && selectedVersion?.is_published === false) {
         try {
           const params = new URLSearchParams({ version_id: versionId, chapter_id: chapterId });
           const response = await fetch(`/api/dev/bible-verses?${params.toString()}`, { headers: { Accept: "application/json" } });
@@ -316,7 +316,7 @@ export default function BibleReader({ supabase, appLanguage = "en", targetRefere
       if (readingScript !== "hinglish" || !versionId || !chapterId || selectedVersion?.language_code !== "hi") return;
       try {
         let rows = [];
-        if (import.meta.env.DEV && selectedVersion?.code === "IRVHIN") {
+        if (import.meta.env.DEV && selectedVersion?.code === "IRVHIN" && selectedVersion?.is_published === false) {
           const params = new URLSearchParams({ version_id: versionId, chapter_id: chapterId });
           const response = await fetch(`/api/dev/bible-transliterations?${params.toString()}`, { headers: { Accept: "application/json" } });
           if (!response.ok) throw new Error("Local Hinglish preview endpoint is unavailable.");
