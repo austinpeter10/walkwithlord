@@ -1,65 +1,123 @@
 # Walk with LORD
 
-A responsive, cream/beige/warm-brown Bible-guided companion web app. The product is free for every user: no subscriptions, premium tiers, paywalls or user payments.
+A free Bible-reading and learning application built with React, Vite, Express and Supabase.
 
-## Free access promise
-- No user payments, subscriptions, premium tiers, or paywalls.
-- All users get the same core features without payment barriers.
-- The project owner still needs to fund hosting, database and AI API usage; configure sensible abuse protection and budgets without introducing paid user tiers.
+## Project status
 
-## Included
-- Onboarding with English, Hindi and Hinglish app/Bible language selection
-- Name, age and optional gender profile
-- Guest-first experience
-- AI Bible chat with server-side OpenAI integration
-- Sensitive-topic-aware system instructions
-- Daily verse starter set and Ask about this verse
-- Private local prayer journal
-- Conversation history
-- Optional personal memory toggle
-- Faith journey / milestones
-- Optional Supabase email authentication foundation
-- Supabase row-level security schema
-- Austin Peter credit on the welcome screen and footer
+This package consolidates the project files in the supplied archive and includes the work represented there:
 
-## Run locally
-1. Install Node.js 20+.
-2. Copy `.env.example` to `.env`.
-3. Run `npm install`.
-4. Add `OPENAI_API_KEY` to `.env` to enable live AI responses.
-5. Run `npm run dev`.
-6. Open the Vite URL printed in the terminal (usually http://localhost:5173).
+- Bible Reader with WEBU English and Hindi IRV/IRVHIN edition support.
+- Hindi and natural Hinglish reading-script support through the transliteration API.
+- Bible Learning UI with English, Hindi and Hinglish lesson content.
+- A local-only preview API for development-only Bible and learning content; normal Learning Hub mode reads published content from Supabase.
+- Existing AI companion API route and its safety-oriented system instructions.
+- Supabase SQL migrations, curriculum seed scripts, import/validation tools and QA documentation.
 
-Without an API key, chat uses a clearly limited local fallback reflection. This is not the full AI service.
+**Learning content status:** the initial 10 Bible Learning lessons have been published in English, Hindi and Hinglish in the configured Supabase project. The local draft-preview mode is optional and must remain disabled when testing the published Learning Hub. Bible topic records and other Bible editions have their own separate publication states.
 
-## Enable cloud accounts
-1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the Supabase SQL editor.
-3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to `.env`.
-4. Enable Email auth in Supabase.
-5. Restart the app.
+**Free product requirement:** Walk with LORD is intended to remain free for everyone. This project does not add subscriptions, premium tiers, paywalls or user payments.
 
-Important: this starter wires optional sign-in but does not yet migrate local guest content to cloud storage or sync conversations/journals. Cloud persistence must be implemented and tested before claiming cross-device history. The included RLS schema is the security foundation.
+## Requirements
 
-## Deploy
-- Frontend: deploy the Vite app to Vercel or Netlify.
-- Backend: deploy `server/index.js` to Render, Railway or another Node host.
-- Set `OPENAI_API_KEY` and `OPENAI_MODEL` only in the backend environment.
-- Configure the frontend `/api` proxy or set up a production API base URL and CORS allowlist.
-- Set Supabase variables in the frontend build environment if enabling auth.
+- Node.js 20 or 22 LTS
+- npm
+- Supabase project with the migrations and Bible data already applied
+- Optional OpenAI API key for AI Companion features
 
-## Privacy and safety before public launch
-- Guest data is stored in browser localStorage and can be cleared by the user; it is not encrypted and is not shared across devices.
-- Do not describe localStorage as secure vault storage.
-- The included Supabase RLS schema restricts ordinary user queries to that user's rows, but project owners/service-role holders can still technically access hosted database contents.
-- For the stronger promise that administrators cannot read stored content, implement client-side encryption with user-controlled keys, key recovery, encrypted backups, and a threat-model review. AI processing still needs access to the message while producing a response.
-- The current UI sign-in is a foundation only; private cloud sync and encrypted client-side storage are not yet wired.
-- Review age gating, child safety, crisis flows, privacy policy, terms, data deletion, rate limiting, abuse prevention, logging minimization, and regional legal requirements before launch.
-- The sample verse wording is a small starter set. Verify wording/licensing for your selected Bible translation before publishing. Hindi wording is a paraphrase, not a claim to a specific translation.
-- The AI is not Jesus or God and must never claim to speak directly for God. It is not a substitute for emergency, medical, legal, pastoral or mental-health support.
+## Setup on Windows
 
-## Structure
-- `src/App.jsx` — React app and user experience
-- `src/styles.css` — responsive visual system
-- `server/index.js` — OpenAI-backed chat API and safety prompt
-- `supabase/schema.sql` — optional private-user tables with RLS
+1. Extract this folder.
+2. Open the extracted `project` folder in VS Code.
+3. Open the VS Code terminal in this folder.
+4. Install dependencies:
+
+   ```powershell
+   npm ci
+   ```
+
+5. Copy `.env.example` to `.env` and fill in your own values:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Required frontend values:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY` (publishable/anon key only)
+
+   Backend values:
+   - `SUPABASE_URL`
+   - `SUPABASE_SECRET_KEY` (service-role/secret key; backend only)
+
+   Optional:
+   - `OPENAI_API_KEY` for AI Companion
+   - `OPENAI_MODEL` (defaults to `gpt-4.1-mini`)
+
+6. Start the app:
+
+   ```powershell
+   npm run dev
+   ```
+
+7. Open the Vite URL shown in the terminal (normally `http://127.0.0.1:5173`).
+
+The `dev` command starts the Vite frontend and Express API together. The API listens on port `8787` by default.
+
+## Local unpublished Bible Learning preview
+
+Use this only when you need to review unpublished Bible Learning content or the unpublished IRVHIN/Hinglish Bible preview locally. Normal users still see only published content through Supabase RLS.
+
+1. Copy `.env.local.example` to `.env.local`:
+
+   ```powershell
+   Copy-Item .env.local.example .env.local
+   ```
+
+2. Add this setting to the root `.env`:
+
+   ```dotenv
+   WWL_ENABLE_LOCAL_BIBLE_PREVIEW=true
+   ```
+
+3. Confirm the backend `.env` has `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`). Do not put the secret key in any `VITE_` variable.
+4. Stop the running app with `Ctrl+C`, then restart:
+
+   ```powershell
+   npm run dev
+   ```
+
+5. Open Bible Learning and look for the **LOCAL DRAFT PREVIEW** banner. For the local IRVHIN/Hinglish reader preview, select the Hindi edition and switch the reading script as appropriate.
+
+The preview endpoints are restricted to non-production requests from loopback hosts/origins and the server binds to `127.0.0.1` when enabled. They are read-only and do not change publication statuses. Disable it by setting `WWL_ENABLE_LOCAL_BIBLE_PREVIEW=false` and removing `.env.local`.
+
+## Supabase files
+
+SQL files are in `supabase/`. Importer scripts and validation artefacts are in `tools/`.
+
+- Apply only migrations that are not already applied.
+- Do not rerun Bible importers against an already imported edition unless intentionally performing a controlled migration.
+- Do not publish IRVHIN, Hinglish transliterations or learning curriculum until the required content and editorial reviews are complete.
+- Do not modify the published WEBU Bible text as part of learning-content work.
+
+The Hindi/Hinglish importer folders contain source and generated validation material. They are retained for provenance and repeatable validation, not because the import should be run again now.
+
+## Useful commands
+
+```powershell
+npm run dev       # Frontend + API
+npm run build     # Production frontend build
+npm run preview   # Preview the production frontend build
+npm run server    # API only
+```
+
+## Security and files
+
+- `.env`, `.env.local`, `node_modules/`, `dist/`, Python bytecode and OS/editor files are intentionally excluded from this clean source package.
+- Never commit or share backend secret keys.
+- If a Supabase service-role/secret key was included in an earlier shared ZIP, rotate it in Supabase and update your local `.env`.
+- Only the Supabase publishable/anon key belongs in `VITE_SUPABASE_ANON_KEY`.
+- Keep `.env` and `.env.local` untracked.
+
+## QA
+
+See `docs/QA-CHECKLIST.md` for the manual Bible Reader, Hinglish and responsive checks. See `docs/quality-assurance/` for the existing reader audit report.
