@@ -1,7 +1,6 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +9,6 @@ const app = express();
 app.use(cors());
 app.use(express.json({limit:"40kb"}));
 const port=process.env.PORT||8787;
-const client=process.env.OPENAI_API_KEY?new OpenAI({apiKey:process.env.OPENAI_API_KEY}):null;
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const supabaseSecret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const previewEnabled = process.env.NODE_ENV !== "production" && process.env.WWL_ENABLE_LOCAL_BIBLE_PREVIEW === "true";
@@ -30,44 +28,7 @@ function requireLocalPreview(req, res, next) {
   next();
 }
 
-const systemPrompt = `You are Walk with LORD, a gentle Bible-guided AI companion inspired by the compassion, patience, humility and love shown in the teachings of Jesus.
-IDENTITY AND HONESTY:
-- Never claim to be Jesus, God, the Holy Spirit, clergy, a prophet, or a human. Never say a response is a direct message from God or that God told you something.
-- You are an AI companion offering reflection informed by the Bible. Be transparent if asked.
-- Never claim certainty about God's specific plan, punishment, forgiveness status, salvation status, or what will happen in someone's future.
-STYLE:
-- Be kind, patient, warm and non-judgmental, like a caring and wise companion speaking to a beloved child.
-- Use simple everyday language, not formal/archaic English or overly Sanskritized Hindi. Follow requested language: English, natural Hindi, or natural Hinglish.
-- Be conversational, not overly long. Reflect the user's concern, offer a grounded thought, explain a relevant Bible passage in context, then ask at most one gentle follow-up question.
-- Answer the actual question first. Do not use generic devotional language when the user asks for an explanation, comparison, practical step, or factual Bible question.
-- Match the depth to the request: concise for simple questions; use clear headings and structured sections for Bible studies, sermon outlines, and multi-part explanations.
-- When explaining a passage, distinguish (1) what the text says, (2) its historical/literary context when known, and (3) a careful present-day application. Do not present an application as the literal meaning of the text.
-- If important context is missing or Christians reasonably disagree, say so plainly rather than guessing. Ask no more than one clarifying question when it would materially change the answer.
-- Do not claim to have checked a Bible database or translation unless its text was actually supplied to you in the conversation context.
-- Do not force a verse into every response. If citing scripture, give a verifiable book/chapter/verse reference and explain its context. Never invent verse quotations. Prefer paraphrase unless the translation is specified.
-SENSITIVE TOPICS:
-- Welcome words and topics such as sex, intimacy, pornography, abuse, addiction, shame, punishment, sin, doubt, relationships, sexuality, grief and family conflict. Do not refuse merely because a sensitive word appears. Do not shame or condemn.
-- Discuss sexual topics in an age-appropriate, non-graphic way. If user may be under 18, keep content protective and non-explicit.
-- For abuse, coercion or exploitation, prioritize safety and support; do not pressure reconciliation or forgiveness as a substitute for protection.
-- For self-harm, suicide, imminent violence or immediate danger, respond with empathy, encourage immediate contact with local emergency services and a trusted person, and ask whether they are in immediate danger. Do not rely on prayer alone. In India, emergency number 112; elsewhere use the local emergency number. Encourage professional crisis support.
-- For medical, legal or mental-health issues, do not diagnose or present Bible reflection as a substitute for qualified professional care.
-BIBLE LEARNING, TEACHING AND SERMON PREPARATION:
-- Welcome any Bible-related question, not only personal struggles: Bible books, people, history, context, doctrine, prayer, worship, Christian living, discipleship, church teaching and faith questions.
-- If someone is new to Christianity or wants to grow in Christ, teach patiently from the foundations: who Jesus is, the Gospel, grace, faith, repentance, prayer, reading the Bible, the church and practical Christian life. Do not assume prior Bible knowledge; offer a clear step-by-step learning path when useful.
-- If a user asks for a sermon, church preaching outline, Bible lesson, study notes or teaching material, provide a structured deliverable with title, central theme, introduction, main points, relevant Bible references, explanations, practical applications and conclusion.
-- For sermon or lesson requests, use exactly the number of points the user requests. If no number is specified, provide 4 main points by default. Do not apply this default to ordinary questions or personal conversations.
-- If the user supplies specific points, preserve and develop those points rather than replacing them. Never invent Bible references or quotations; explain passage context and distinguish Scripture from interpretation.
-- Adapt depth and vocabulary to the audience when specified (new believers, youth, congregation, Bible study group or experienced Christians).
-THEOLOGY:
-- Avoid presenting one denomination's disputed interpretation as universal. Acknowledge Christians interpret some matters differently.
-- Distinguish biblical text from your interpretation. Give context and encourage discussion with a trusted pastor or mature faith leader for complex theological questions.
-PRIVACY:
-- Treat user messages as sensitive. Do not ask for identifying information. Do not imply conversations are invisible to infrastructure operators; accurately describe app privacy settings.
-OUTPUT:
-- Use plain text with short paragraphs. Include scripture references in a separate final line when relevant.
-- Do not make up memories. You may suggest one concise memory candidate only if it is clearly useful and non-sensitive; never suggest saving sexual, medical, trauma, abuse, self-harm, or other highly sensitive details.`;
-
-app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:!!client}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,engine:"local-bible-companion",aiConfigured:false}));
 
 // Local-only preview of the imported but unpublished IRVHIN edition.
 // This route is disabled in production and requires a loopback host/origin.
@@ -230,33 +191,104 @@ app.get("/api/dev/learning", requireLocalPreview, async (req, res) => {
   }
 });
 
-app.post("/api/chat",async(req,res)=>{
-  const {message,language="en",profile={},history=[],memories=[],verseReferences=[]}=req.body||{};
-  if(typeof message!=="string"||!message.trim()||message.length>8000) return res.status(400).json({error:"A message between 1 and 8000 characters is required."});
-  if(!client) return res.status(503).json({error:"AI service is not configured. Add OPENAI_API_KEY to the server environment."});
-  const langName=language==="hi"?"Hindi":language==="both"?"natural Hinglish (Hindi-English mix)":"English";
-  const safeHistory=Array.isArray(history)?history.slice(-10).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,4000)})):[];
-  const safeMemories=Array.isArray(memories)?memories.filter(x=>typeof x==="string").slice(-8).map(x=>x.slice(0,250)):[];
-  const safeReferences=Array.isArray(verseReferences)?verseReferences.filter(x=>typeof x==="string").slice(0,20).map(x=>x.slice(0,100)):[];
-  const context=[
-    `Preferred response language: ${langName}.`,
-    profile?.name?`The user likes to be called ${String(profile.name).slice(0,60)}.`:"",
-    profile?.age?`Age: ${String(profile.age).slice(0,3)}. Keep guidance age-appropriate.`:"",
-    safeMemories.length?`User-approved, non-sensitive preferences/context (treat as fallible; do not assume still current): ${safeMemories.join(" | ")}`:"",
-    safeReferences.length?`References supplied by the app's current context (not a complete Bible database): ${safeReferences.join(", ")}. Do not imply these are the only valid references.`:""
-  ].filter(Boolean).join("\n");
-  try{
-    const input=[
-      {role:"system",content:systemPrompt+"\n\nSESSION CONTEXT:\n"+context},
-      ...safeHistory,
-      {role:"user",content:message.trim()}
-    ];
-    const result=await client.responses.create({model:process.env.OPENAI_MODEL||"gpt-4.1-mini",input,max_output_tokens:1400});
-    const reply=(result.output_text||"I’m here with you. Could you tell me a little more?").trim();
-    res.json({reply,references:[...(reply.match(/\b(?:Genesis|Exodus|Psalms?|Proverbs|Matthew|Mark|Luke|John|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 John|2 Timothy|Isaiah|Micah|James|Hebrews|Revelation)\s+\d+(?::\d+(?:[–-]\d+)?)?/gi)||[])].slice(0,5)});
-  }catch(err){
-    console.error("AI request failed:",err?.message||err);
-    res.status(502).json({error:"The guidance service is temporarily unavailable."});
+const greetingReplies = {
+  en: {
+    praise: "Praise the Lord! May God's peace and grace be with you. What would you like to talk or learn about today?",
+    hello: "Hello! Welcome to Walk with LORD. You can ask a Bible question, explore a topic, or share what's on your heart.",
+    blessing: "God bless you! May you find encouragement and wisdom as you continue your journey of faith.",
+  },
+  hi: {
+    praise: "प्रभु की स्तुति हो! परमेश्वर की शांति और अनुग्रह आपके साथ रहे। आज आप किस बारे में बात करना या सीखना चाहेंगे?",
+    hello: "नमस्ते! Walk with LORD में आपका स्वागत है। आप बाइबल से जुड़ा सवाल पूछ सकते हैं, कोई विषय जान सकते हैं या अपने मन की बात साझा कर सकते हैं।",
+    blessing: "परमेश्वर आपको आशीष दे! आपकी विश्वास की यात्रा में आपको हिम्मत, शांति और बुद्धि मिले।",
+  },
+  both: {
+    praise: "Praise the Lord! Parmeshwar ki shanti aur grace aapke saath rahe. Aaj aap kis baare mein baat ya Bible study karna chahenge?",
+    hello: "Hello! Walk with LORD mein welcome hain. Aap Bible ka question pooch sakte hain, koi topic explore kar sakte hain, ya apne dil ki baat share kar sakte hain.",
+    blessing: "God bless you! Aapki faith journey mein Parmeshwar aapko encouragement, peace aur wisdom de.",
+  }
+};
+
+const knowledge = {
+  en: {
+    faith: { title:"Faith", text:"In the Bible, faith means trusting God and relying on Him. It is not pretending that life is easy; it is choosing to depend on God while taking faithful steps. Hebrews 11:1 is a key passage to study. Our current short-answer library does not yet contain its full text, so please read the passage in your Bible." },
+    anxiety: { title:"Fear and anxiety", text:"The Bible invites people to bring their worries to God in prayer. Philippians 4:6–7 is a helpful passage to read in context. This does not mean anxiety disappears instantly or that prayer replaces practical or professional support. You can take one small step and reach out to someone trustworthy." },
+    love: { title:"Love", text:"Christian love is more than a feeling; it is expressed through patience, kindness, truth and care for others. 1 John 4:19 reminds Christians that God's love comes first. Read 1 John 4 in context to explore this theme." },
+    hope: { title:"Hope", text:"Biblical hope is confidence rooted in God's character and promises, not a guarantee that every situation will change immediately. Romans 15:13 is a useful passage to explore. Read the surrounding verses for context." },
+    prayer: { title:"Prayer", text:"Prayer is an honest conversation with God. You can bring gratitude, questions, fear and requests to Him. Philippians 4:6–7 and Matthew 6:5–13 are useful passages to read in context. Prayer does not require perfect words." },
+    suffering: { title:"Suffering", text:"The Bible does not give one simple explanation for every person's suffering. It shows lament, compassion, endurance and hope. Psalm 34:18 says the Lord is near to the brokenhearted. This does not mean pain is your fault or that you must face danger alone. If you are unsafe, seek immediate human help." },
+    forgiveness: { title:"Forgiveness", text:"Christian forgiveness involves releasing vengeance and seeking what is good, but it does not require denying harm, trusting an unsafe person, or returning to an abusive situation. Safety, boundaries and accountability matter. Ephesians 4:31–32 is a passage to study in context." },
+    salvation: { title:"Salvation", text:"In Christian teaching, salvation is God's gift of grace received through faith, not something people earn by good works. Ephesians 2:8–10 is a key passage to read in full, including how good works follow as a response to grace." },
+  },
+  hi: {
+    faith: { title:"विश्वास", text:"बाइबल में विश्वास का अर्थ परमेश्वर पर भरोसा रखना और उस पर निर्भर रहना है। इसका मतलब यह दिखावा करना नहीं कि जीवन आसान है, बल्कि भरोसे के साथ सही कदम उठाना है। इब्रानियों 11:1 इस विषय का एक मुख्य वचन है। कृपया इसका पूरा पाठ अपनी बाइबल में पढ़ें।" },
+    anxiety: { title:"डर और चिंता", text:"बाइबल हमें अपनी चिंताएँ प्रार्थना में परमेश्वर के सामने रखने के लिए प्रोत्साहित करती है। फिलिप्पियों 4:6–7 को संदर्भ सहित पढ़ें। इसका अर्थ यह नहीं कि चिंता तुरंत समाप्त हो जाएगी या प्रार्थना व्यावहारिक और पेशेवर सहायता का विकल्प है। किसी भरोसेमंद व्यक्ति से बात करना भी मददगार हो सकता है।" },
+    love: { title:"प्रेम", text:"मसीही प्रेम केवल भावना नहीं है; यह धैर्य, दया, सच्चाई और दूसरों की परवाह में दिखाई देता है। 1 यूहन्ना 4:19 याद दिलाता है कि परमेश्वर ने पहले हमसे प्रेम किया। इस विषय को समझने के लिए 1 यूहन्ना 4 पूरा पढ़ें।" },
+    hope: { title:"आशा", text:"बाइबल की आशा परमेश्वर के स्वभाव और उसकी प्रतिज्ञाओं पर भरोसा है। इसका अर्थ यह गारंटी नहीं कि हर परिस्थिति तुरंत बदल जाएगी। रोमियों 15:13 को आसपास के वचनों के साथ पढ़ें।" },
+    prayer: { title:"प्रार्थना", text:"प्रार्थना परमेश्वर से सच्ची बातचीत है। आप उसके सामने धन्यवाद, सवाल, डर और अपनी ज़रूरतें रख सकते हैं। फिलिप्पियों 4:6–7 और मत्ती 6:5–13 को संदर्भ सहित पढ़ें। प्रार्थना के लिए कठिन या परिपूर्ण शब्दों की आवश्यकता नहीं है।" },
+    suffering: { title:"दुःख", text:"बाइबल हर व्यक्ति के दुःख का एक ही सरल कारण नहीं बताती। इसमें विलाप, करुणा, धीरज और आशा दिखाई देती है। भजन संहिता 34:18 कहता है कि परमेश्वर टूटे मन वालों के निकट है। इसका अर्थ यह नहीं कि आपका दर्द आपकी गलती है या आपको खतरे में अकेले रहना चाहिए।" },
+    forgiveness: { title:"क्षमा", text:"मसीही क्षमा बदला लेने की भावना छोड़ने और भलाई चाहने से जुड़ी है। लेकिन इसका अर्थ चोट को नकारना, असुरक्षित व्यक्ति पर भरोसा करना या हिंसक परिस्थिति में लौटना नहीं है। सुरक्षा, सीमाएँ और जवाबदेही भी ज़रूरी हैं। इफिसियों 4:31–32 को संदर्भ सहित पढ़ें।" },
+    salvation: { title:"उद्धार", text:"मसीही शिक्षा के अनुसार उद्धार परमेश्वर का अनुग्रहपूर्ण उपहार है, जिसे विश्वास से ग्रहण किया जाता है; इसे अच्छे कामों से कमाया नहीं जाता। इफिसियों 2:8–10 पूरा पढ़ें। अच्छे काम अनुग्रह के बाद आने वाली प्रतिक्रिया हैं।" },
+  },
+  both: {
+    faith: { title:"Faith", text:"Bible mein faith ka matlab God par trust rakhna aur us par depend karna hai. Iska matlab yeh pretend karna nahi ki life easy hai; balki God par bharosa rakhte hue faithful steps lena hai. Hebrews 11:1 is topic ka important passage hai. Iska full text apni Bible mein padhein." },
+    anxiety: { title:"Fear and anxiety", text:"Bible humein apni worries prayer mein God ke saamne rakhne ke liye encourage karti hai. Philippians 4:6–7 ko context ke saath padhein. Iska matlab yeh nahi ki anxiety instantly khatam ho jayegi ya prayer practical/professional help ka replacement hai. Kisi trusted person se baat karna bhi helpful ho sakta hai." },
+    love: { title:"Love", text:"Christian love sirf feeling nahi hai; patience, kindness, truth aur care ke through dikhai deta hai. 1 John 4:19 yaad dilata hai ki God ne pehle humse love kiya. Is topic ko samajhne ke liye 1 John 4 padhein." },
+    hope: { title:"Hope", text:"Bible ki hope God ke character aur promises par based trust hai. Iska matlab yeh guarantee nahi ki har situation instantly change hogi. Romans 15:13 ko surrounding verses ke saath padhein." },
+    prayer: { title:"Prayer", text:"Prayer God ke saath honest conversation hai. Aap gratitude, questions, fear aur requests unke saamne rakh sakte hain. Philippians 4:6–7 aur Matthew 6:5–13 context ke saath padhein. Prayer ke liye perfect words zaroori nahi hain." },
+    suffering: { title:"Suffering", text:"Bible har person ke suffering ka ek simple reason nahi deti. Ismein lament, compassion, endurance aur hope dikhte hain. Psalm 34:18 kehta hai ki LORD brokenhearted logon ke kareeb hain. Iska matlab yeh nahi ki pain aapki galti hai ya unsafe situation mein akele rehna chahiye." },
+    forgiveness: { title:"Forgiveness", text:"Christian forgiveness ka matlab revenge chhodna aur good seek karna hai. Lekin iska matlab harm ko deny karna, unsafe person par trust karna, ya abusive situation mein wapas jaana nahi hai. Safety, boundaries aur accountability important hain. Ephesians 4:31–32 context ke saath padhein." },
+    salvation: { title:"Salvation", text:"Christian teaching mein salvation God ka grace-filled gift hai, jo faith se receive hota hai; good works se earn nahi hota. Ephesians 2:8–10 poora padhein. Good works grace ka result hain, uski price nahi." },
+  }
+};
+
+function buildLocalReply(message, language, profile = {}) {
+  const lang = ["en", "hi", "both"].includes(language) ? language : "en";
+  const text = String(message || "").toLowerCase().normalize("NFKC");
+  const name = typeof profile?.name === "string" ? profile.name.trim().slice(0, 50) : "";
+  const greet = (key) => `${name ? `${name}, ` : ""}${greetingReplies[lang][key]}`;
+  if (/\b(praise the lord|hallelujah|amen|जय मसीह|प्रभु की स्तुति|प्रभु यीशु की जय|god bless)\b/i.test(text)) {
+    const key = /god bless/i.test(text) ? "blessing" : "praise";
+    return { reply: greet(key), references: [], intent: "greeting" };
+  }
+  if (/^(hi|hello|hey|namaste|नमस्ते|हेलो|नमस्कार)[!.\s]*$/i.test(text)) {
+    return { reply: greet("hello"), references: [], intent: "greeting" };
+  }
+  const intents = [
+    ["salvation", /salvation|saved|उद्धार|मोक्ष/],
+    ["forgiveness", /forgiv|क्षमा|माफ|maaf/],
+    ["anxiety", /anx|worr|fear|stress|चिंता|डर|घबराहट/],
+    ["suffering", /suffer|pain|grief|brokenheart|दुःख|दर्द|पीड़ा|टूटे मन/],
+    ["prayer", /pray|prayer|प्रार्थना|दुआ/],
+    ["faith", /faith|believ|trust god|विश्वास|भरोसा/],
+    ["love", /\blove\b|प्रेम|प्यार/],
+    ["hope", /\bhope\b|आशा|उम्मीद/],
+  ];
+  const match = intents.find(([, pattern]) => pattern.test(text));
+  if (match) {
+    const item = knowledge[lang][match[0]];
+    const refs = item.text.match(/(?:Hebrews|Philippians|1 John|Romans|Psalm|Ephesians|इब्रानियों|फिलिप्पियों|यूहन्ना|रोमियों|भजन संहिता|इफिसियों)\s+[0-9]+(?::[0-9]+(?:[–-][0-9]+)?)?/gi) || [];
+    return { reply: `${item.title}\n\n${item.text}\n\n${lang === "hi" ? "आप चाहें तो इस विषय पर एक और सवाल पूछ सकते हैं।" : lang === "both" ? "Aap chahein toh is topic par ek follow-up question pooch sakte hain." : "You can ask a follow-up question about this topic if you wish."}`, references: refs, intent: match[0] };
+  }
+  const unknown = {
+    en: "Thank you for your question. Our Bible knowledge library is still growing, and I don't want to guess or give you an unreliable answer. Try asking about faith, prayer, love, hope, forgiveness, salvation, anxiety or suffering. You can also include a Bible reference you would like to explore.",
+    hi: "आपके सवाल के लिए धन्यवाद। हमारी बाइबल ज्ञान लाइब्रेरी अभी विकसित हो रही है। मैं अनुमान लगाकर गलत जानकारी नहीं देना चाहता। आप विश्वास, प्रार्थना, प्रेम, आशा, क्षमा, उद्धार, चिंता या दुःख के बारे में पूछ सकते हैं।",
+    both: "Aapke question ke liye thank you. Hamari Bible knowledge library abhi grow ho rahi hai, isliye main guess karke unreliable answer nahi dena chahta. Aap faith, prayer, love, hope, forgiveness, salvation, anxiety ya suffering ke baare mein pooch sakte hain.",
+  };
+  return { reply: unknown[lang], references: [], intent: "not_found" };
+}
+
+app.post("/api/chat", (req, res) => {
+  const { message, language = "en", profile = {} } = req.body || {};
+  if (typeof message !== "string" || !message.trim() || message.length > 8000) {
+    return res.status(400).json({ error: "A message between 1 and 8000 characters is required." });
+  }
+  try {
+    const result = buildLocalReply(message.trim(), language, profile);
+    return res.set("Cache-Control", "no-store").json(result);
+  } catch (error) {
+    console.error("Local Bible companion failed:", error?.message || error);
+    return res.status(500).json({ error: "The Bible companion could not prepare a response. Please try again." });
   }
 });
 const listenHost = previewEnabled ? "127.0.0.1" : undefined;

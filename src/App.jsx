@@ -71,7 +71,7 @@ const copy = {
     welcome:"Welcome to Walk with LORD", welcomeSub:"You are welcome here, just as you are.",
     language:"Choose your language", languageSub:"We'll use this for the app and Bible guidance. You can change it later.",
     english:"English", hindi:"हिंदी", both:"Both · Hinglish",
-    name:"What should we call you?", age:"Your age", gender:"Gender (optional)",
+    name:"What should we call you?", age:"Your age", birthday:"Date of birth (optional)", birthdayPrivacy:"Used only to show a birthday greeting. Saved in this browser unless you choose account sync.", gender:"Gender (optional)",
     continue:"Continue", start:"Begin my journey", guest:"Continue as guest",
     readBible:"Read the Bible", learning:"Bible Learning", myBible:"My Bible Space",
     home:"Home", chat:"Bible chat", verse:"Daily verse", journal:"Prayer journal",
@@ -162,7 +162,7 @@ const copy = {
     welcome:"Walk with LORD में आपका स्वागत है", welcomeSub:"आप जैसे हैं, वैसे ही यहाँ आपका स्वागत है।",
     language:"अपनी भाषा चुनें", languageSub:"ऐप और बाइबल से जुड़ी मदद इसी भाषा में मिलेगी। बाद में बदल सकते हैं।",
     english:"English", hindi:"हिंदी", both:"दोनों · Hinglish",
-    name:"हम आपको किस नाम से बुलाएँ?", age:"आपकी उम्र", gender:"लिंग (ज़रूरी नहीं)",
+    name:"हम आपको किस नाम से बुलाएँ?", age:"आपकी उम्र", birthday:"जन्मतिथि (वैकल्पिक)", birthdayPrivacy:"इसका उपयोग केवल जन्मदिन की शुभकामना दिखाने के लिए होगा। यह जानकारी इस ब्राउज़र में सेव होगी।", gender:"लिंग (ज़रूरी नहीं)",
     continue:"आगे बढ़ें", start:"अपनी यात्रा शुरू करें", guest:"बिना अकाउंट आगे बढ़ें",
     readBible:"बाइबल पढ़ें", learning:"बाइबल सीखें", myBible:"मेरी बाइबल स्पेस",
     home:"होम", chat:"बाइबल चैट", verse:"आज का वचन", journal:"प्रार्थना डायरी",
@@ -252,7 +252,7 @@ const copy = {
     welcome:"Welcome to Walk with LORD", welcomeSub:"Aap jaise hain, waise hi yahan welcome hain.",
     language:"Choose your language", languageSub:"App aur Bible guidance isi language mein hogi. Baad mein change kar sakte hain.",
     english:"English", hindi:"हिंदी", both:"Both · Hinglish",
-    name:"Hum aapko kis naam se bulayein?", age:"Aapki age", gender:"Gender (optional)",
+    name:"Hum aapko kis naam se bulayein?", age:"Aapki age", birthday:"Date of birth (optional)", birthdayPrivacy:"Sirf birthday greeting dikhane ke liye. Yeh isi browser mein save hogi.", gender:"Gender (optional)",
     continue:"Continue", start:"Apni journey shuru karein", guest:"Guest ke roop mein continue karein",
     readBible:"Bible padhein", learning:"Bible Learning", myBible:"Meri Bible Space",
     home:"Home", chat:"Bible chat", verse:"Daily verse", journal:"Prayer journal",
@@ -316,6 +316,23 @@ const initial = () => ({
   activeChat:null, completedOnboarding:false
 });
 
+
+function getSeasonalGreeting(profile, lang, date = new Date()) {
+  const name = profile?.name ? `${profile.name}, ` : "";
+  const dob = profile?.dateOfBirth;
+  const birthday = dob && /^\d{4}-\d{2}-\d{2}$/.test(dob) && Number(dob.slice(5,7)) === date.getMonth()+1 && Number(dob.slice(8,10)) === date.getDate();
+  if (birthday) return lang === "hi" ? `${name}जन्मदिन की हार्दिक शुभकामनाएँ! परमेश्वर आपको प्रेम, शांति और बुद्धि से भरपूर करे।` : lang === "both" ? `${name}Happy Birthday! Parmeshwar aapko love, peace aur wisdom se bless kare.` : `${name}Happy Birthday! May God bless you with love, peace and wisdom in the year ahead.`;
+  const month=date.getMonth()+1, day=date.getDate();
+  if (month===12 && day===25) return lang === "hi" ? `${name}क्रिसमस की हार्दिक शुभकामनाएँ! यीशु मसीह के जन्म की खुशी और शांति आपके साथ रहे।` : lang === "both" ? `${name}Merry Christmas! Yeshu Masih ke janm ki khushi aur shanti aapke saath rahe.` : `${name}Merry Christmas! May the joy and peace of Jesus Christ be with you.`;
+  if (month===1 && day===1) return lang === "hi" ? `${name}नया साल मुबारक हो! परमेश्वर इस वर्ष आपकी अगुवाई करे।` : lang === "both" ? `${name}Happy New Year! Parmeshwar is saal aapki aguvai kare.` : `${name}Happy New Year! May God guide you through the year ahead.`;
+  // Western Easter date (Gregorian calendar); some Christian traditions use another calendar.
+  const y=date.getFullYear(), a=y%19, b=Math.floor(y/100), c=y%100, d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3), h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4, l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451), easterMonth=Math.floor((h+l-7*m+114)/31), easterDay=((h+l-7*m+114)%31)+1;
+  if (month===easterMonth && day===easterDay) return lang === "hi" ? `${name}ईस्टर की हार्दिक शुभकामनाएँ! यीशु मसीह के पुनरुत्थान की आशा और आनंद आपके साथ रहे।` : lang === "both" ? `${name}Happy Easter! Yeshu Masih ke resurrection ki hope aur joy aapke saath rahe.` : `${name}Happy Easter! May the hope and joy of Jesus Christ's resurrection be with you.`;
+  const hour=date.getHours();
+  const time = hour<12 ? (lang==="hi"?"सुप्रभात":lang==="both"?"Good morning":"Good morning") : hour<17 ? (lang==="hi"?"नमस्कार":lang==="both"?"Good afternoon":"Good afternoon") : (lang==="hi"?"शुभ संध्या":lang==="both"?"Good evening":"Good evening");
+  return lang === "hi" ? `${name}${time}! प्रभु की शांति और आशीष आज आपके साथ रहे।` : lang === "both" ? `${name}${time}! Prabhu ki shanti aur blessing aaj aapke saath rahe.` : `${name}${time}! May the Lord's peace and blessing be with you today.`;
+}
+
 function App() {
   const [data,setData] = useState(load() || initial());
   const [page,setPage] = useState(data.completedOnboarding ? "home" : "welcome");
@@ -335,6 +352,7 @@ function App() {
   const [profileName,setProfileName] = useState("");
   const [profileAge,setProfileAge] = useState("");
   const [profileGender,setProfileGender] = useState("");
+  const [profileDob,setProfileDob] = useState("");
   const [chosenLang,setChosenLang] = useState("en");
   const [filter,setFilter] = useState("all");
   const bottomRef = useRef(null);
@@ -392,7 +410,7 @@ function App() {
   const setLang = value => { update(d=>({...d,lang:value})); setChosenLang(value); };
   const finishOnboarding = () => {
     if (!profileName.trim()) return;
-    update(d=>({...d,lang:chosenLang,profile:{name:profileName.trim(),age:profileAge,gender:profileGender},completedOnboarding:true}));
+    update(d=>({...d,lang:chosenLang,profile:{name:profileName.trim(),age:profileAge,gender:profileGender,dateOfBirth:profileDob || ""},completedOnboarding:true}));
     navigate("home");
   };
   const newChat = (firstText="") => {
@@ -414,7 +432,7 @@ function App() {
     update(d=>({...d,chats:d.chats.map(c=>c.id===current?{...c,title:c.messages.length?c.title:value.slice(0,42),messages:[...c.messages,userMsg]}:c)}));
     setDraft(""); setBusy(true);
     try{
-      const recent=(data.chats.find(c=>c.id===current)?.messages||[]).slice(-10).map(m=>({role:m.role,content:m.content}));
+      const recent=(data.chats.find(c=>c.id===current)?.messages||[]).slice(-8).map(m=>({role:m.role,content:m.content}));
       const response=await fetch(`${import.meta.env.VITE_API_BASE_URL || ""}/api/chat`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         message:value,language:lang,profile:data.profile,history:recent,
         memories:data.memoryEnabled?data.memories:[], verseReferences:verseBank.map(v=>v.ref)
@@ -425,8 +443,9 @@ function App() {
       update(d=>({...d,chats:d.chats.map(c=>c.id===current?{...c,messages:[...c.messages,assistant]}:c),
         memories:d.memoryEnabled&&result.memorySuggestion?[...d.memories,result.memorySuggestion].slice(-12):d.memories}));
     }catch(e){
-      const fallback={id:id(),role:"assistant",content:localGuidance(value,lang),references:[],createdAt:new Date().toISOString()};
-      update(d=>({...d,chats:d.chats.map(c=>c.id===current?{...c,messages:[...c.messages,fallback]}:c)}));
+      const failureText = lang === "hi" ? "अभी जवाब तैयार नहीं हो पाया। कृपया फिर कोशिश करें।" : lang === "both" ? "Abhi response prepare nahi ho paya. Please dobara try karein." : "I couldn't prepare a response just now. Please try again.";
+      const failure={id:id(),role:"assistant",content:failureText,references:[],createdAt:new Date().toISOString()};
+      update(d=>({...d,chats:d.chats.map(c=>c.id===current?{...c,messages:[...c.messages,failure]}:c)}));
     }finally{setBusy(false);}
   };
   const saveJournal=()=>{
@@ -510,6 +529,7 @@ const navItems = [
           <h1>{copy[chosenLang].name}</h1><p className="muted">{copy[chosenLang].welcomeSub}</p>
           <label>{copy[chosenLang].name}</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder={copy[chosenLang].yourName} autoFocus/>
           <label>{copy[chosenLang].age}</label><input value={profileAge} onChange={e=>setProfileAge(e.target.value)} type="number" min="13" max="120" placeholder={copy[chosenLang].agePlaceholder}/>
+          <label>{copy[chosenLang].birthday}</label><input type="date" value={profileDob} max={new Date().toISOString().slice(0,10)} onChange={e=>setProfileDob(e.target.value)}/><small className="muted">{copy[chosenLang].birthdayPrivacy}</small>
           <label>{copy[chosenLang].gender}</label><select value={profileGender} onChange={e=>setProfileGender(e.target.value)}><option value="">{copy[chosenLang].choose}</option><option>{copy[chosenLang].man}</option><option>{copy[chosenLang].woman}</option></select>
           <button className="primary wide" disabled={!profileName.trim()} onClick={finishOnboarding}>{copy[chosenLang].start}<ChevronRight size={17}/></button>
           <button className="text-button" onClick={()=>navigate("language")}>← {copy[chosenLang].language}</button>
@@ -535,7 +555,7 @@ const navItems = [
       <header className="topbar"><button className="icon-btn page-back" onClick={goBack} aria-label="Go back"><ArrowLeft size={19}/></button><button className="icon-btn mobile-menu" onClick={()=>setMobileNav(true)}><Menu/></button><div className="breadcrumb">Walk with LORD <span>/</span> {navItems.find(n=>n[0]===page)?.[2]||t.chat}</div><div className="top-actions"><span className="secure-label"><ShieldCheck size={15}/> {t.privateSpace}</span><button className="icon-btn" onClick={()=>go("settings")}><Settings size={18}/></button></div></header>
       <div className="content">
         {page==="home"&&<section className="page home-page">
-          <div className="welcome-line"><div><div className="eyebrow">{t.momentPause}</div><h1>{t.greeting}, {data.profile?.name}.</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>
+          <div className="welcome-line"><div><div className="eyebrow">{t.momentPause}</div><h1>{getSeasonalGreeting(data.profile,lang).split("!")[0]}!</h1><p className="muted">{t.homeTitle}</p></div><div className="welcome-icon"><Sun size={28}/></div></div>
           <div className="hero-panel"><div className="hero-copy"><div className="eyebrow light">{t.heroEyebrow}</div><h2>{t.homeTitle}</h2><p>{t.homeSub}</p></div><div className="hero-cross" aria-hidden="true"><span className="simple-cross hero-simple-cross"><span className="cross-stem"/><span className="cross-arm"/></span></div></div>
           <div className="home-chat-card">
             <div className="home-chat-heading"><MessageCircle size={20}/><div><h2>{t.chatCompanion}</h2><p>{t.chatCompanionSub}</p></div></div>
@@ -554,7 +574,7 @@ const navItems = [
           <div className="chat-heading"><div><div className="eyebrow">A CONVERSATION WITH COMPASSION</div><h1>{t.chatTitle}</h1><p className="muted">{t.chatSub}</p></div><button className="secondary" onClick={()=>newChat()}><Plus size={16}/>{t.newChat}</button></div>
           <div className="chat-disclaimer"><LockKeyhole size={15}/>{t.disclaimer}</div>
           <div className="messages">
-            {messages.length===0&&<div className="empty-chat"><div className="empty-icon"><Heart size={25}/></div><h3>{data.profile?.name}, {t.emptyPromptTitle}</h3><p>{t.emptyChat}</p><span>“{t.comeAsYouAre}”</span></div>}
+            {messages.length===0&&<div className="empty-chat"><div className="empty-icon"><Heart size={25}/></div><h3>{getSeasonalGreeting(data.profile,lang)}</h3><p>{t.emptyChat}</p><span>“{t.comeAsYouAre}”</span></div>}
             {messages.map(m=><div className={"message-row "+m.role} key={m.id}>{m.role==="assistant"&&<div className="assistant-avatar"><Cross size={15}/></div>}<div className="message-bubble"><div className="message-text">{m.content}</div>{m.references?.length>0&&<div className="refs">{m.references.map(r=><span key={r}>{r}</span>)}</div>}<small>{new Date(m.createdAt).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</small></div></div>)}
             {busy&&<div className="message-row assistant"><div className="assistant-avatar"><Cross size={15}/></div><div className="message-bubble typing"><span/><span/><span/> {t.typing}</div></div>}
             <div ref={bottomRef}/>
@@ -570,7 +590,7 @@ const navItems = [
         {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">{t.quietWrite}</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>{t.yourEntries}</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
         {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
         {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">{t.smallSteps}</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>{t.momentsSaved}</span></div><div><b>{data.journal.length}</b><span>{t.journalEntries}</span></div><div><b>{data.chats.length}</b><span>{t.conversations}</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> {t.momentRemember}</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">{t.journeyEmpty}</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
-        {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
+        {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p><small className="muted">{t.birthdayPrivacy}</small><input aria-label={t.birthday} type="date" value={data.profile?.dateOfBirth||""} max={new Date().toISOString().slice(0,10)} onChange={e=>update(d=>({...d,profile:{...d.profile,dateOfBirth:e.target.value}}))}/></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
         {page==="myBible" && (<MyBibleSpace appLanguage={lang} onContinueReading={() => go("bible")}/>)}
         
       </div>
@@ -581,13 +601,5 @@ const navItems = [
 }
 
 function HomeIcon({size=18}) { return <Sun size={size}/>; }
-
-function localGuidance(text,lang){
-  const hi=lang==="hi", both=lang==="both";
-  const opening=hi?"आपने जो बात साझा की, उसके लिए धन्यवाद।":both?"Thank you ki aapne itni honestly apni baat share ki.":"Thank you for sharing that so honestly.";
-  const middle=hi?"आपकी बात मायने रखती है। बाइबल हमें याद दिलाती है कि परमेश्वर टूटे हुए मन वालों के करीब है (भजन संहिता 34:18)। इसका मतलब यह नहीं कि आपकी परेशानी तुरंत खत्म हो जाएगी, लेकिन आपको इसे अकेले उठाने की ज़रूरत नहीं है।":both?"Aapki feelings matter karti hain. Psalm 34:18 humein yaad dilata hai ki God brokenhearted logon ke kareeb hain. Iska matlab yeh nahi ki problem instantly solve ho jayegi, but aapko ise akele carry karna zaroori nahi.":"Your feelings matter. Psalm 34:18 reminds us that the Lord is near to the brokenhearted. This does not mean the difficulty will disappear immediately, but you do not have to carry it alone.";
-  const ask=hi?"क्या आप मुझे थोड़ा और बता सकते हैं कि इस समय सबसे मुश्किल क्या लग रहा है?":both?"Kya aap thoda aur share karna chahenge ki abhi sabse difficult part kya lag raha hai?":"Would you like to share a little more about what feels hardest right now?";
-  return `${opening}\n\n${middle}\n\n${ask}\n\nScripture reference: Psalm 34:18`;
-}
 
 export default App;
