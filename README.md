@@ -121,3 +121,8 @@ npm run server    # API only
 ## QA
 
 See `docs/QA-CHECKLIST.md` for the manual Bible Reader, Hinglish and responsive checks. See `docs/quality-assurance/` for the existing reader audit report.
+
+
+## Render deployment
+
+See [`docs/RENDER-DEPLOYMENT.md`](docs/RENDER-DEPLOYMENT.md). The production frontend must be built with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured in Render's Static Site environment. These are build-time Vite variables; save them in Render and redeploy. Never upload `.env` or `.env.local` to GitHub.
