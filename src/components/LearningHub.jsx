@@ -21,7 +21,7 @@ const UI = {
     noContent:"This lesson is not published yet. Please choose another lesson.",
     noRefs:"Scripture references are being prepared.",
     notConfigured:"Learning content could not be loaded. Please check the connection and try again.",
-    loading:"Loading learning library…", review:"Only reviewed and published learning material is shown.",
+    loading:"Loading learning library…",
     guidedLabel:"GUIDED JOURNEY", topicLabel:"TOPIC LIBRARY", step:"Lesson",
     questions:"Questions to reflect on", close:"Close", language:"Learning language"
   },
@@ -39,7 +39,7 @@ const UI = {
     noContent:"यह पाठ अभी प्रकाशित नहीं है। कृपया दूसरा पाठ चुनें।",
     noRefs:"बाइबल संदर्भ तैयार किए जा रहे हैं।",
     notConfigured:"सीखने की सामग्री लोड नहीं हो सकी। कनेक्शन जाँचें और फिर प्रयास करें।",
-    loading:"सीखने की सामग्री लोड हो रही है…", review:"यहाँ केवल समीक्षित और प्रकाशित सामग्री दिखाई जाती है।",
+    loading:"सीखने की सामग्री लोड हो रही है…",
     guidedLabel:"क्रमबद्ध यात्रा", topicLabel:"विषय सूची", step:"पाठ",
     questions:"मनन के प्रश्न", close:"बंद करें", language:"सीखने की भाषा"
   },
@@ -57,7 +57,7 @@ const UI = {
     noContent:"Yeh lesson abhi published nahi hai. Please doosra lesson choose karein.",
     noRefs:"Bible references prepare kiye ja rahe hain.",
     notConfigured:"Learning content load nahi ho saka. Connection check karke dobara try karein.",
-    loading:"Learning library load ho rahi hai…", review:"Yahan sirf reviewed aur published learning content dikhaya jata hai.",
+    loading:"Learning library load ho rahi hai…",
     guidedLabel:"GUIDED JOURNEY", topicLabel:"TOPIC LIBRARY", step:"Lesson",
     questions:"Reflect karne ke questions", close:"Close", language:"Learning ki language"
   }
@@ -139,24 +139,17 @@ export default function LearningHub({ supabase, appLanguage="en", onOpenBible, o
       }
 
       if (!supabase) { setError(t.notConfigured); setLoading(false); return; }
-      const [p,pc,topic,topicTranslations] = await Promise.all([
+      const [p,pc,topic] = await Promise.all([
         supabase.from("learning_paths").select("id,slug,sort_order,status").eq("status","published").order("sort_order"),
         supabase.from("learning_path_content").select("path_id,language_code,title,description,status").eq("language_code",languageCode).eq("status","published"),
-        supabase.from("bible_topics").select("id,slug,name_en,description_en,is_published").eq("is_published",true).order("name_en"),
-        supabase.from("learning_topic_content").select("topic_id,language_code,title,description,status")
-          .eq("language_code",languageCode).eq("status","published")
+        supabase.from("bible_topics").select("id,slug,name_en,description_en,is_published").eq("is_published",true).order("name_en")
       ]);
       if (!alive) return;
-      const err=p.error||pc.error||topic.error||topicTranslations.error;
+      const err=p.error||pc.error||topic.error;
       if (err) { setError(err.message || t.notConfigured); setLoading(false); return; }
       const contentByPath=new Map((pc.data||[]).map(x=>[x.path_id,x]));
-      const topicContentById=new Map((topicTranslations.data||[]).map(x=>[x.topic_id,x]));
       setPaths((p.data||[]).filter(x=>contentByPath.has(x.id)).map(x=>({...x,content:contentByPath.get(x.id)})));
-      // Only show topics that have a published translation in the selected
-      // language. This prevents English card text leaking into Hindi/Hinglish.
-      setTopics((topic.data||[])
-        .filter(item=>topicContentById.has(item.id))
-        .map(item=>({...item,content:topicContentById.get(item.id)})));
+      setTopics(topic.data||[]);
       setLoading(false);
     }
     load();
@@ -336,8 +329,7 @@ export default function LearningHub({ supabase, appLanguage="en", onOpenBible, o
       <div className="learning-section-heading"><div><div className="eyebrow">{t.guidedLabel}</div><h2>{t.guided}</h2></div><span>{paths.length}</span></div>
       {paths.length?paths.map(path=><button className="learning-path-card" key={path.id} onClick={()=>openPath(path)}><span><BookMarked size={19}/></span><div><b>{pathTitle(path)}</b><p>{pathDescription(path)}</p></div><ChevronRight size={18}/></button>):<div className="learning-empty">{t.noPaths}</div>}
       <div className="learning-section-heading"><div><div className="eyebrow">{t.topicLabel}</div><h2>{t.explore}</h2></div><span>{topics.length}</span></div>
-      {topics.length? <div className="learning-topic-grid">{topics.map(topic=><button className="learning-topic-card" key={topic.id} onClick={()=>openTopic(topic)}><Sparkles size={17}/><b>{topic.content?.title || topic.name_en}</b><small>{topic.content?.description || topic.description_en}</small></button>)}</div>:<div className="learning-empty">{t.noTopics}</div>}
+      {topics.length? <div className="learning-topic-grid">{topics.map(topic=><button className="learning-topic-card" key={topic.id} onClick={()=>openTopic(topic)}><Sparkles size={17}/><b>{topic.name_en}</b><small>{topic.description_en}</small></button>)}</div>:<div className="learning-empty">{t.noTopics}</div>}
     </>}
-    <p className="learning-review-note">{t.review}</p>
   </section>;
 }
