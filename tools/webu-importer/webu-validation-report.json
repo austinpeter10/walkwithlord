@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "source_archive": "engwebu_usfm.zip",
+    "source_sha256": "157e0349fe3c1d74b09f9fb2b4de1eb86122ed6610658d5e2056fb304c901b04",
+    "edition": "World English Bible Updated (WEBU)",
+    "source_url": "https://ebible.org/engwebu/",
+    "book_files": 81,
+    "unique_book_codes": 81,
+    "chapter_markers": 1402,
+    "verse_records_parsed": 38029,
+    "source_markers_preserved": 29,
+    "issues_count": 0,
+    "validation_passed": true,
+    "published": false,
+    "signature_verified": false,
+    "notes": [
+      "Dry-run does not write to Supabase.",
+      "Archive SHA-256 is recorded; PGP signature has not been independently verified.",
+      "Verse bridges are stored as a single source unit with verse_number=start and verse_end_number=end; wording is not split.",
+      "Explicitly omitted verse markers with source omission notes are preserved separately and are not fabricated as verse text.",
+      "No imported Scripture is published by this tool."
+    ]
+  },
+  "issues": []
+}

@@ -1,0 +1,12 @@
+{
+  "source_archive": "tools(1).zip",
+  "included_files": 21,
+  "excluded_categories": [
+    "duplicate copies",
+    "generated Hindi staging exports",
+    "generated WEBU staging exports",
+    "intermediate duplicate Hinglish draft JSONL"
+  ],
+  "retained_compatibility_path": "tools/hindi-importer/hinglish/release-candidate-v1/hindi-hinglish-release-candidate-v1.jsonl",
+  "notes": "Curated GitHub maintenance tools; not a full application source package. No environment files or credentials included."
+}
