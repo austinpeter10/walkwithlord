@@ -2,12 +2,33 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import OpenAI from "openai";
+import { createClient } from "@supabase/supabase-js";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 const app = express();
 app.use(cors());
 app.use(express.json({limit:"40kb"}));
 const port=process.env.PORT||8787;
 const client=process.env.OPENAI_API_KEY?new OpenAI({apiKey:process.env.OPENAI_API_KEY}):null;
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const supabaseSecret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const previewEnabled = process.env.NODE_ENV !== "production" && process.env.WWL_ENABLE_LOCAL_BIBLE_PREVIEW === "true";
+const adminSupabase = previewEnabled && supabaseUrl && supabaseSecret
+  ? createClient(supabaseUrl, supabaseSecret, { auth: { persistSession: false, autoRefreshToken: false } })
+  : null;
+
+function isLocalPreviewRequest(req) {
+  const host = String(req.headers.host || "").split(":")[0].toLowerCase();
+  const origin = req.headers.origin;
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(host);
+  const localOrigin = !origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  return previewEnabled && !!adminSupabase && localHost && localOrigin;
+}
+function requireLocalPreview(req, res, next) {
+  if (!isLocalPreviewRequest(req)) return res.status(404).json({ error: "Not found" });
+  next();
+}
 
 const systemPrompt = `You are Walk with LORD, a gentle Bible-guided AI companion inspired by the compassion, patience, humility and love shown in the teachings of Jesus.
 IDENTITY AND HONESTY:
@@ -42,6 +63,168 @@ OUTPUT:
 - Do not make up memories. You may suggest one concise memory candidate only if it is clearly useful and non-sensitive; never suggest saving sexual, medical, trauma, abuse, self-harm, or other highly sensitive details.`;
 
 app.get("/api/health",(_req,res)=>res.json({ok:true,aiConfigured:!!client}));
+
+// Local-only preview of the imported but unpublished IRVHIN edition.
+// This route is disabled in production and requires a loopback host/origin.
+app.get("/api/dev/bible-versions", requireLocalPreview, async (_req, res) => {
+  const { data, error } = await adminSupabase.from("bible_versions")
+    .select("id, code, name, language_code, edition")
+    .eq("code", "IRVHIN").eq("is_published", false).limit(1);
+  if (error) return res.status(502).json({ error: "Could not load the local Hindi preview." });
+  res.set("Cache-Control", "no-store").json(data || []);
+});
+
+app.get("/api/dev/bible-verses", requireLocalPreview, async (req, res) => {
+  const versionId = String(req.query.version_id || "");
+  const chapterId = String(req.query.chapter_id || "");
+  if (!versionId || !chapterId || versionId.length > 80 || chapterId.length > 80) {
+    return res.status(400).json({ error: "A version_id and chapter_id are required." });
+  }
+  const { data: version, error: versionError } = await adminSupabase.from("bible_versions")
+    .select("id, code").eq("id", versionId).eq("code", "IRVHIN").eq("is_published", false).maybeSingle();
+  if (versionError || !version) return res.status(404).json({ error: "Hindi preview edition not found." });
+  const { data, error } = await adminSupabase.from("bible_verses")
+    .select("id, verse_number, verse_end_number, verse_text, source_verse_label")
+    .eq("version_id", version.id).eq("chapter_id", chapterId)
+    .order("verse_number").limit(150);
+  if (error) return res.status(502).json({ error: "Could not load the Hindi chapter." });
+  res.set("Cache-Control", "no-store").json(data || []);
+});
+
+// Local-only preview of the unpublished IRVHIN Hinglish transliteration layer.
+// By default this reads the release-candidate JSONL file from disk, so QA does
+// not require a Supabase import. Set WWL_HINGLISH_PREVIEW_SOURCE=supabase only
+// after a reviewed import if you explicitly want to test the database layer.
+let hinglishFileRowsPromise = null;
+async function readLocalHinglishRows() {
+  if (!hinglishFileRowsPromise) {
+    const configuredPath = process.env.WWL_HINGLISH_PREVIEW_FILE;
+    const filePath = configuredPath
+      ? path.resolve(configuredPath)
+      : path.resolve(process.cwd(), "tools/hindi-importer/hinglish/release-candidate-v1/hindi-hinglish-release-candidate-v1.jsonl");
+    hinglishFileRowsPromise = readFile(filePath, "utf8").then((contents) => contents
+      .split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line))
+      .filter((row) => row.version_code === "IRVHIN" && row.script === "hinglish-natural"));
+  }
+  return hinglishFileRowsPromise;
+}
+
+app.get("/api/dev/bible-transliterations", requireLocalPreview, async (req, res) => {
+  const versionId = String(req.query.version_id || "");
+  const chapterId = String(req.query.chapter_id || "");
+  if (!versionId || !chapterId || versionId.length > 80 || chapterId.length > 80) {
+    return res.status(400).json({ error: "A version_id and chapter_id are required." });
+  }
+
+  const { data: version, error: versionError } = await adminSupabase.from("bible_versions")
+    .select("id, code, language_code, is_published")
+    .eq("id", versionId).eq("code", "IRVHIN").eq("language_code", "hi")
+    .eq("is_published", false).maybeSingle();
+  if (versionError || !version) {
+    return res.status(404).json({ error: "The local unpublished Hindi preview edition was not found." });
+  }
+
+  if (process.env.WWL_HINGLISH_PREVIEW_SOURCE !== "supabase") {
+    try {
+      const { data: chapter, error: chapterError } = await adminSupabase.from("bible_chapters")
+        .select("id, book_id, chapter_number").eq("id", chapterId).maybeSingle();
+      if (chapterError || !chapter) return res.status(404).json({ error: "Chapter not found." });
+      const { data: book, error: bookError } = await adminSupabase.from("bible_books")
+        .select("stable_code").eq("id", chapter.book_id).maybeSingle();
+      if (bookError || !book) return res.status(404).json({ error: "Bible book not found." });
+      const rows = await readLocalHinglishRows();
+      const result = rows.filter((row) => row.book_code === book.stable_code && Number(row.chapter_number) === Number(chapter.chapter_number))
+        .map((row) => ({ verse_number: Number(row.verse_number), verse_text: row.verse_text_hinglish }))
+        .sort((a, b) => a.verse_number - b.verse_number);
+      return res.set("Cache-Control", "no-store").json(result);
+    } catch (error) {
+      console.error("Local Hinglish file preview failed:", error?.message || error);
+      return res.status(502).json({ error: "Could not read the local Hinglish release-candidate file. Check that it is extracted in the documented project path." });
+    }
+  }
+
+  const { data, error } = await adminSupabase.from("bible_verse_transliterations")
+    .select("verse_number, verse_text").eq("version_id", version.id)
+    .eq("chapter_id", chapterId).eq("script_code", "hinglish-natural")
+    .order("verse_number").limit(150);
+  if (error) {
+    console.error("Supabase Hinglish preview query failed:", error.message);
+    return res.status(502).json({ error: "Could not load Hinglish rows from Supabase." });
+  }
+  res.set("Cache-Control", "no-store").json(data || []);
+});
+
+
+// Local-only preview of unpublished Bible Learning content.
+// This endpoint is protected by the same loopback + non-production guard as
+// the Bible preview routes above. The service-role key never reaches the browser.
+app.get("/api/dev/learning", requireLocalPreview, async (req, res) => {
+  const languageCode = String(req.query.language_code || "");
+  if (!["en", "hi", "hinglish"].includes(languageCode)) {
+    return res.status(400).json({ error: "A supported language_code is required." });
+  }
+
+  try {
+    const [pathsResult, pathContentResult, linksResult, lessonContentResult, refsResult] = await Promise.all([
+      adminSupabase.from("learning_paths")
+        .select("id,slug,sort_order,status").order("sort_order"),
+      adminSupabase.from("learning_path_content")
+        .select("path_id,language_code,title,description,status")
+        .eq("language_code", languageCode),
+      adminSupabase.from("learning_path_lessons")
+        .select("lesson_order,lesson_id,path_id,learning_lessons(id,slug,estimated_minutes,status)")
+        .order("lesson_order"),
+      adminSupabase.from("learning_lesson_content")
+        .select("lesson_id,language_code,title,short_description,body_json,reflection_questions,optional_prayer,status")
+        .eq("language_code", languageCode),
+      adminSupabase.from("learning_lesson_scripture_refs")
+        .select("id,lesson_id,book_id,chapter_number,verse_start,verse_end,reference_role,sort_order,bible_books(name_en,stable_code)")
+        .order("sort_order")
+    ]);
+
+    const failure = pathsResult.error || pathContentResult.error || linksResult.error ||
+      lessonContentResult.error || refsResult.error;
+    if (failure) {
+      console.error("Local learning preview query failed:", failure.message);
+      return res.status(502).json({ error: "Could not load local draft learning content. Check the learning schema and server configuration." });
+    }
+
+    const pathContentById = new Map((pathContentResult.data || []).map(row => [row.path_id, row]));
+    const lessonContentById = new Map((lessonContentResult.data || []).map(row => [row.lesson_id, row]));
+    const refsByLesson = new Map();
+    for (const ref of refsResult.data || []) {
+      if (!refsByLesson.has(ref.lesson_id)) refsByLesson.set(ref.lesson_id, []);
+      refsByLesson.get(ref.lesson_id).push(ref);
+    }
+
+    // Path translations were not populated for every language yet. Do not hide
+    // the pathway just because its descriptive card lacks a translation.
+    // Lessons themselves are filtered by the requested language below.
+    const paths = (pathsResult.data || []).map(path => {
+      const links = (linksResult.data || [])
+        .filter(link => link.path_id === path.id && link.learning_lessons)
+        .sort((a, b) => a.lesson_order - b.lesson_order);
+      const lessons = links.map(link => {
+        const lesson = link.learning_lessons;
+        const localizedContent = lessonContentById.get(lesson.id) || null;
+        return {
+          ...lesson,
+          lesson_order: link.lesson_order,
+          display_title: localizedContent?.title || null,
+          content: localizedContent,
+          refs: refsByLesson.get(lesson.id) || []
+        };
+      }).filter(lesson => lesson.content);
+      return { ...path, content: pathContentById.get(path.id) || null, lessons };
+    }).filter(path => path.lessons.length > 0);
+
+    res.set("Cache-Control", "no-store").json({ paths, topics: [], preview: true, language_code: languageCode });
+  } catch (error) {
+    console.error("Local learning preview failed:", error?.message || error);
+    return res.status(502).json({ error: "Local learning preview failed." });
+  }
+});
+
 app.post("/api/chat",async(req,res)=>{
   const {message,language="en",profile={},history=[],memories=[],verseReferences=[]}=req.body||{};
   if(typeof message!=="string"||!message.trim()||message.length>8000) return res.status(400).json({error:"A message between 1 and 8000 characters is required."});
@@ -68,4 +251,5 @@ app.post("/api/chat",async(req,res)=>{
     res.status(502).json({error:"The guidance service is temporarily unavailable."});
   }
 });
-app.listen(port,()=>console.log(`Walk with LORD API listening on ${port}`));
+const listenHost = previewEnabled ? "127.0.0.1" : undefined;
+app.listen(port, listenHost, () => console.log(`Walk with LORD API listening on ${listenHost || "all interfaces"}:${port}`));
