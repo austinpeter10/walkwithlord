@@ -423,6 +423,179 @@ async function fetchAllRows(table, select, filters = []) {
   return rows;
 }
 
+
+// Protected Knowledge Admin API. Every request must carry a valid Supabase
+// access token, and the authenticated user must be on companion_admins.
+async function requireKnowledgeAdmin(req, res, next) {
+  if (!companionSupabase) return res.status(503).json({ error: "Knowledge service is unavailable." });
+  const authorization = String(req.headers.authorization || "");
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (!token || token.length > 8192) return res.status(401).json({ error: "Please sign in to continue." });
+
+  try {
+    const { data: userResult, error: userError } = await companionSupabase.auth.getUser(token);
+    const user = userResult?.user;
+    if (userError || !user) return res.status(401).json({ error: "Your session is invalid. Please sign in again." });
+
+    const { data: admin, error: adminError } = await companionSupabase
+      .from("companion_admins")
+      .select("user_id,is_active")
+      .eq("user_id", user.id)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (adminError) {
+      console.error("Knowledge admin authorization check failed:", JSON.stringify(safeDiagnosticValue(adminError)));
+      return res.status(503).json({ error: "Admin access could not be verified. Check the Phase 4 admin SQL permissions." });
+    }
+    if (!admin) return res.status(403).json({ error: "This account is not authorised to manage knowledge." });
+    req.knowledgeAdmin = { id: user.id, email: user.email || "" };
+    next();
+  } catch (error) {
+    console.error("Knowledge admin authentication failed:", JSON.stringify(safeDiagnosticValue(error)));
+    return res.status(401).json({ error: "Could not verify your sign-in. Please sign in again." });
+  }
+}
+
+function validateKnowledgePayload(body) {
+  const text = value => typeof value === "string" ? value.trim() : "";
+  const slug = text(body?.slug).toLowerCase();
+  const canonical = text(body?.canonical_question);
+  const intent = text(body?.intent_key);
+  const topic = text(body?.topic_slug).toLowerCase();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !canonical || !intent || !topic) {
+    return "Provide a valid slug, topic, canonical question and intent key.";
+  }
+  const languages = new Set(["en", "hi", "hinglish"]);
+  const contents = Array.isArray(body.contents) ? body.contents : [];
+  if (!contents.length || contents.some(row => !languages.has(row.language_code) || !text(row.title) || !text(row.answer))) {
+    return "Add a title and answer for each selected language.";
+  }
+  const variations = Array.isArray(body.variations) ? body.variations : [];
+  if (variations.some(row => !languages.has(row.language_code) || !text(row.phrase))) {
+    return "One or more alternative question phrases are invalid.";
+  }
+  const refs = Array.isArray(body.scriptureRefs) ? body.scriptureRefs : [];
+  if (refs.some(row => !text(row.book_name) || !Number.isInteger(Number(row.chapter_number)) ||
+    !Number.isInteger(Number(row.verse_start)) || !Number.isInteger(Number(row.verse_end)) ||
+    Number(row.chapter_number) < 1 || Number(row.verse_start) < 1 || Number(row.verse_end) < Number(row.verse_start))) {
+    return "Check the Bible book, chapter and verse range.";
+  }
+  return null;
+}
+
+function normalizedAdminPhrase(value) {
+  return String(value || "").toLowerCase().normalize("NFKC")
+    .replace(/[’']/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+async function saveKnowledgeChildren(entryId, body) {
+  const contentRows = (body.contents || []).map(row => ({
+    entry_id: entryId, language_code: row.language_code, title: row.title.trim(),
+    answer: row.answer.trim(), short_answer: row.short_answer?.trim() || null,
+    follow_up_question: row.follow_up_question?.trim() || null
+  }));
+  if (contentRows.length) {
+    const { error } = await companionSupabase.from("companion_knowledge_content").insert(contentRows);
+    if (error) throw error;
+  }
+
+  const variationRows = (body.variations || []).filter(row => row.phrase?.trim()).map(row => ({
+    entry_id: entryId, language_code: row.language_code, phrase: row.phrase.trim(),
+    normalized_phrase: normalizedAdminPhrase(row.phrase)
+  }));
+  if (variationRows.length) {
+    const { error } = await companionSupabase.from("companion_knowledge_variations").insert(variationRows);
+    if (error) throw error;
+  }
+
+  for (let index = 0; index < (body.scriptureRefs || []).length; index++) {
+    const row = body.scriptureRefs[index];
+    const { data: book, error: bookError } = await companionSupabase.from("bible_books")
+      .select("id").ilike("name_en", row.book_name.trim()).limit(1).maybeSingle();
+    if (bookError) throw bookError;
+    if (!book) throw new Error(`Bible book not found: ${row.book_name}`);
+    const { error } = await companionSupabase.from("companion_knowledge_scripture_refs").insert({
+      entry_id: entryId, book_id: book.id,
+      chapter_number: Number(row.chapter_number), verse_start: Number(row.verse_start),
+      verse_end: Number(row.verse_end), reference_role: row.reference_role || "supporting",
+      explanation: row.explanation?.trim() || null, sort_order: index
+    });
+    if (error) throw error;
+  }
+}
+
+app.get("/api/admin/me", requireKnowledgeAdmin, (req, res) => {
+  res.set("Cache-Control", "no-store").json({ isAdmin: true, email: req.knowledgeAdmin.email });
+});
+
+app.get("/api/admin/books", requireKnowledgeAdmin, async (_req, res) => {
+  const { data, error } = await companionSupabase.from("bible_books")
+    .select("id,name_en").order("name_en").limit(100);
+  if (error) return res.status(502).json({ error: "Could not load Bible book names." });
+  res.set("Cache-Control", "no-store").json(data || []);
+});
+
+app.get("/api/admin/knowledge", requireKnowledgeAdmin, async (_req, res) => {
+  try {
+    const [entries, contents, variations, refs] = await Promise.all([
+      fetchAllRows("companion_knowledge_entries", "id,slug,topic_slug,entry_type,canonical_question,intent_key,status,created_at,updated_at,published_at"),
+      fetchAllRows("companion_knowledge_content", "entry_id,language_code,title,answer,short_answer,follow_up_question"),
+      fetchAllRows("companion_knowledge_variations", "entry_id,language_code,phrase"),
+      fetchAllRows("companion_knowledge_scripture_refs", "entry_id,chapter_number,verse_start,verse_end,reference_role,explanation,sort_order,bible_books(name_en)")
+    ]);
+    const byEntry = new Map(entries.map(entry => [entry.id, { ...entry, contents: [], variations: [], scriptureRefs: [] }]));
+    contents.forEach(row => byEntry.get(row.entry_id)?.contents.push(row));
+    variations.forEach(row => byEntry.get(row.entry_id)?.variations.push(row));
+    refs.forEach(row => byEntry.get(row.entry_id)?.scriptureRefs.push({
+      book_name: row.bible_books?.name_en || "", chapter_number: row.chapter_number,
+      verse_start: row.verse_start, verse_end: row.verse_end,
+      reference_role: row.reference_role, explanation: row.explanation
+    }));
+    res.set("Cache-Control", "no-store").json([...byEntry.values()]);
+  } catch (error) {
+    console.error("Knowledge admin list failed:", JSON.stringify(safeDiagnosticValue(error)));
+    res.status(502).json({ error: "Could not load the knowledge library." });
+  }
+});
+
+app.post("/api/admin/knowledge", requireKnowledgeAdmin, async (req, res) => {
+  const validationError = validateKnowledgePayload(req.body);
+  if (validationError) return res.status(400).json({ error: validationError });
+  const body = req.body;
+  const status = ["draft", "review"].includes(body.status) ? body.status : "draft";
+  const { data: entry, error } = await companionSupabase.from("companion_knowledge_entries").insert({
+    slug: body.slug.trim().toLowerCase(), topic_slug: body.topic_slug.trim().toLowerCase(),
+    entry_type: body.entry_type || "answer", canonical_question: body.canonical_question.trim(),
+    intent_key: body.intent_key.trim(), status
+  }).select("id").single();
+  if (error) return res.status(400).json({ error: error.code === "23505" ? "That knowledge slug already exists." : "Could not create the knowledge entry." });
+
+  try {
+    await saveKnowledgeChildren(entry.id, body);
+    companionKnowledgeCache = { expiresAt: 0, value: null };
+    return res.status(201).json({ id: entry.id, saved: true });
+  } catch (childError) {
+    await companionSupabase.from("companion_knowledge_entries").delete().eq("id", entry.id);
+    console.error("Knowledge entry save failed:", JSON.stringify(safeDiagnosticValue(childError)));
+    return res.status(400).json({ error: "The entry could not be saved. Check language content and Bible references, then try again." });
+  }
+});
+
+app.patch("/api/admin/knowledge/:id/status", requireKnowledgeAdmin, async (req, res) => {
+  const status = req.body?.status;
+  if (!["draft", "review", "published", "archived"].includes(status)) {
+    return res.status(400).json({ error: "Invalid publishing status." });
+  }
+  const update = { status, published_at: status === "published" ? new Date().toISOString() : null };
+  const { data, error } = await companionSupabase.from("companion_knowledge_entries")
+    .update(update).eq("id", req.params.id).select("id,status").maybeSingle();
+  if (error || !data) return res.status(400).json({ error: "Could not update the publishing status." });
+  companionKnowledgeCache = { expiresAt: 0, value: null };
+  res.json({ saved: true, ...data });
+});
+
 async function loadPublishedCompanionKnowledge() {
   if (!companionSupabase) return null;
   if (companionKnowledgeCache.value && companionKnowledgeCache.expiresAt > Date.now()) {

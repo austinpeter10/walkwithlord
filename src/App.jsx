@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import MyBibleSpace from "./components/MyBibleSpace";
 import BibleReader from "./components/BibleReader";
 import LearningHub from "./components/LearningHub";
+import AdminPanel from "./components/AdminPanel";
 import { createClient } from "@supabase/supabase-js";
 import {
   Heart, BookOpen, MessageCircle, PenLine, Compass, Settings, Plus, Send,
@@ -348,6 +349,7 @@ function App() {
   const [email,setEmail] = useState("");
   const [password,setPassword] = useState("");
   const [authUser,setAuthUser] = useState(null);
+  const [isKnowledgeAdmin,setIsKnowledgeAdmin] = useState(false);
   const [authMessage,setAuthMessage] = useState("");
   const [profileName,setProfileName] = useState("");
   const [profileAge,setProfileAge] = useState("");
@@ -386,6 +388,20 @@ function App() {
     const {data:sub}=supabase.auth.onAuthStateChange((_e,session)=>setAuthUser(session?.user||null));
     return ()=>sub.subscription.unsubscribe();
   },[]);
+  useEffect(()=>{
+    let active = true;
+    if (!authUser || !supabase) { setIsKnowledgeAdmin(false); return; }
+    supabase.auth.getSession().then(async ({data:{session}})=>{
+      if (!session?.access_token) { if(active)setIsKnowledgeAdmin(false); return; }
+      try {
+        const response = await fetch(`${(import.meta.env.VITE_API_BASE_URL || "").replace(/\\/$/,"")}/api/admin/me`, {
+          headers: { Authorization: `Bearer ${session.access_token}` }
+        });
+        if (active) setIsKnowledgeAdmin(response.ok);
+      } catch { if (active) setIsKnowledgeAdmin(false); }
+    });
+    return ()=>{ active=false; };
+  },[authUser]);
   useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:"smooth"}); },[messages.length,busy,page]);
 
   const update = fn => setData(old=>{ const next=fn({...old}); return next; });
@@ -489,6 +505,7 @@ const navItems = [
   ["journal", PenLine, t.journal],
   ["settings", Settings, t.settings]
 ];
+if (isKnowledgeAdmin) navItems.push(["admin", ShieldCheck, "Knowledge Admin"]);
 
   function go(p){navigate(p);}
 
@@ -590,6 +607,7 @@ const navItems = [
         {page==="journal"&&<section className="page narrow-page"><div className="eyebrow">{t.quietWrite}</div><h1>{t.journalTitle}</h1><p className="muted">{t.journalSub}</p><div className="journal-editor"><div className="journal-tabs">{["prayer","reflect","gratitude"].map(x=><button className={journalType===x?"selected":""} onClick={()=>setJournalType(x)} key={x}>{t[x]}</button>)}</div><textarea value={journalDraft} onChange={e=>setJournalDraft(e.target.value)} placeholder={t.journalPlaceholder} rows={6}/><div className="editor-bottom"><span><LockKeyhole size={14}/>{t.local}</span><button className="primary" disabled={!journalDraft.trim()} onClick={saveJournal}><Bookmark size={16}/>{t.save}</button></div></div><div className="section-heading"><h2>{t.yourEntries}</h2><span className="count">{data.journal.length}</span></div>{data.journal.length===0?<div className="empty-state">{t.journalEmpty}</div>:<div className="entry-list">{data.journal.map(e=><div className="entry-card" key={e.id}><div className="entry-meta"><span>{t[e.type]||e.type}</span><time>{new Date(e.createdAt).toLocaleDateString()}</time><button className="icon-btn" onClick={()=>update(d=>({...d,journal:d.journal.filter(x=>x.id!==e.id)}))}><Trash2 size={15}/></button></div><p>{e.text}</p></div>)}</div>}</section>}
         {page==="history"&&<section className="page narrow-page"><div className="eyebrow">{t.privateYourSpace}</div><h1>{t.historyTitle}</h1><p className="muted">{t.noHistory}</p>{data.chats.length===0?<div className="empty-state">{t.noHistory}</div>:<div className="history-list">{data.chats.map(c=><div className="history-item" key={c.id}><button className="history-main" onClick={()=>{update(d=>({...d,activeChat:c.id}));go("chat");}}><div className="history-icon"><MessageCircle size={18}/></div><div><b>{c.title||t.conversation}</b><small>{new Date(c.createdAt).toLocaleString()} · {c.messages.length} {t.messages}</small></div><ChevronRight size={17}/></button><button className="icon-btn" title={t.deleteChat} onClick={()=>{update(d=>({...d,chats:d.chats.filter(x=>x.id!==c.id),activeChat:d.activeChat===c.id?null:d.activeChat}));}}><Trash2 size={15}/></button></div>)}</div>}</section>}
         {page==="journey"&&<section className="page narrow-page"><div className="eyebrow">{t.smallSteps}</div><h1>{t.journeyTitle}</h1><p className="muted">{t.journeySub}</p><div className="journey-stats"><div><b>{data.moments.length}</b><span>{t.momentsSaved}</span></div><div><b>{data.journal.length}</b><span>{t.journalEntries}</span></div><div><b>{data.chats.length}</b><span>{t.conversations}</span></div></div><div className="journal-editor"><h3>{t.mark}</h3><textarea rows={3} value={momentDraft} onChange={e=>setMomentDraft(e.target.value)} placeholder={t.milestonePlaceholder}/><div className="editor-bottom"><span><Sparkles size={14}/> {t.momentRemember}</span><button className="primary" disabled={!momentDraft.trim()} onClick={addMoment}>{t.add}</button></div></div><div className="section-heading"><h2>{t.milestone}</h2></div>{data.moments.length===0?<div className="empty-state">{t.journeyEmpty}</div>:<div className="timeline">{data.moments.map(m=><div className="timeline-item" key={m.id}><div className="timeline-dot"/><div><small>{new Date(m.createdAt).toLocaleDateString()}</small><p>{m.text}</p></div></div>)}</div>}</section>}
+        {page==="admin"&&isKnowledgeAdmin&&<AdminPanel supabase={supabase} onBack={()=>go("home")}/>}
         {page==="settings"&&<section className="page narrow-page"><div className="eyebrow">{t.yourPreferences}</div><h1>{t.settings}</h1><p className="muted">{t.settingsSub}</p><div className="settings-card"><div className="settings-row"><div className="setting-icon"><UserRound/></div><div className="setting-copy"><b>{t.profile}</b><p>{data.profile?.name}{data.profile?.age?` · ${data.profile.age}`:""}</p><small className="muted">{t.birthdayPrivacy}</small><input aria-label={t.birthday} type="date" value={data.profile?.dateOfBirth||""} max={new Date().toISOString().slice(0,10)} onChange={e=>update(d=>({...d,profile:{...d.profile,dateOfBirth:e.target.value}}))}/></div></div><div className="settings-row"><div className="setting-icon"><Languages/></div><div className="setting-copy"><b>{t.languageSetting}</b><p>{lang==="en"?"English":lang==="hi"?"हिंदी":"Hinglish"}</p></div><select value={lang} onChange={e=>update(d=>({...d,lang:e.target.value}))}><option value="en">English</option><option value="hi">हिंदी</option><option value="both">Hinglish</option></select></div><div className="settings-row"><div className="setting-icon"><Sparkles/></div><div className="setting-copy"><b>{t.memory}</b><p>{t.rememberDesc}</p></div><input type="checkbox" checked={data.memoryEnabled} onChange={e=>update(d=>({...d,memoryEnabled:e.target.checked}))}/></div><div className="settings-row"><div className="setting-icon"><LockKeyhole/></div><div className="setting-copy"><b>{t.privacy}</b><p>{authUser?authUser.email:t.guestMode}</p></div><button className="secondary small" onClick={()=>authUser?signOut():setLoginOpen(true)}>{authUser?t.logout:t.login}</button></div></div><div className="privacy-panel"><ShieldCheck size={21}/><div><b>{t.privacyDesign}</b><p>{t.privacyText}</p></div></div><div className="settings-card danger-zone"><div><b>{t.clearDevice}</b><p className="muted">{t.clearDeviceText}</p></div><button className="danger" onClick={removeAll}><Trash2 size={15}/>{t.delete}</button></div><p className="legal-note">{t.disclaimer}</p></section>}
         {page==="myBible" && (<MyBibleSpace appLanguage={lang} onContinueReading={() => go("bible")}/>)}
         
