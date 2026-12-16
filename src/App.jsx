@@ -394,7 +394,7 @@ function App() {
     supabase.auth.getSession().then(async ({data:{session}})=>{
       if (!session?.access_token) { if(active)setIsKnowledgeAdmin(false); return; }
       try {
-        const response = await fetch(`${(import.meta.env.VITE_API_BASE_URL || "").replace(/\\/$/,"")}/api/admin/me`, {
+        const response = await fetch(`${(import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/,"")}/api/admin/me`, {
           headers: { Authorization: `Bearer ${session.access_token}` }
         });
         if (active) setIsKnowledgeAdmin(response.ok);
