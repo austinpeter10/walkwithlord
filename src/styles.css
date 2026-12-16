@@ -788,3 +788,10 @@ p, h1, h2, h3, small, span, label { overflow-wrap:anywhere; }
 .admin-card .small { padding:6px 9px; font-size:12px; }
 @media(max-width:900px) { .admin-grid { grid-template-columns:1fr; } }
 @media(max-width:560px) { .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-heading { align-items:flex-start; flex-direction:column; } .admin-filters { flex-direction:column; } .admin-ref-row { grid-template-columns:1fr 1fr; } .admin-ref-row input:first-child { grid-column:1/-1; } }
+
+
+/* Profile date-of-birth controls: match Walk with LORD's warm, rounded form style. */
+.profile-date-input { width:100%; min-height:48px; padding:12px 13px; border:1px solid var(--line); border-radius:11px; background:#fffefa; color:var(--deep); outline:none; color-scheme:light; }
+.settings-date-label { display:block; margin:10px 0 7px; color:#766957; font-size:11px; font-weight:700; }
+.settings-date-input { display:block; width:100%; min-height:42px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; background:#fffefa; color:var(--deep); font-size:12px; outline:none; color-scheme:light; }
+.settings-date-input:focus, .profile-date-input:focus { border-color:#b69b79; box-shadow:0 0 0 3px #b69b791c; }
