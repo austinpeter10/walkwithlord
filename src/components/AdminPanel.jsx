@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, RefreshCw, Search, ShieldCheck, Send, FileEdit, CheckCircle2, AlertCircle } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -8,8 +8,10 @@ const emptyContent = () => ({
   hinglish: { language_code: "hinglish", title: "", answer: "", short_answer: "", follow_up_question: "" }
 });
 
-export default function AdminPanel({ supabase, onBack }) {
+export default function AdminPanel({ supabase, onBack, active = true }) {
   const [session, setSession] = useState(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [allowed, setAllowed] = useState(false);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,10 +35,14 @@ export default function AdminPanel({ supabase, onBack }) {
   useEffect(() => {
     let active = true;
     supabase?.auth.getSession().then(({ data }) => {
-      if (active) setSession(data.session || null);
+      setSession(data.session || null);
+      setSessionReady(true);
+    }).catch(() => {
+      setSessionReady(true);
     });
     const { data: sub } = supabase?.auth.onAuthStateChange((_event, next) => {
-      if (active) setSession(next || null);
+      setSession(next || null);
+      setSessionReady(true);
     }) || { data: { subscription: null } };
     return () => { active = false; sub?.subscription?.unsubscribe(); };
   }, [supabase]);
@@ -62,13 +68,24 @@ export default function AdminPanel({ supabase, onBack }) {
       await request("/api/admin/me");
       setAllowed(true);
       setEntries(await request("/api/admin/knowledge"));
+      hasLoadedRef.current = true;
     } catch (e) {
+      hasLoadedRef.current = false;
       setAllowed(false);
       setError(e.message);
     } finally { setLoading(false); }
   }, [request]);
 
-  useEffect(() => { if (session) load(); else { setLoading(false); setAllowed(false); } }, [session, load]);
+  useEffect(() => {
+    if (!active || !sessionReady) return;
+    if (!session) {
+      setLoading(false);
+      setAllowed(false);
+      hasLoadedRef.current = false;
+      return;
+    }
+    if (!hasLoadedRef.current) load();
+  }, [active, sessionReady, session, load]);
 
   const filtered = useMemo(() => entries.filter(entry => {
     const matchesStatus = statusFilter === "all" || entry.status === statusFilter;
