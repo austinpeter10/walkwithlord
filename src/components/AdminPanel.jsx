@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, RefreshCw, Search, ShieldCheck, Send, FileEdit, CheckCircle2, AlertCircle } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -9,7 +9,8 @@ const emptyContent = () => ({
 });
 
 export default function AdminPanel({ supabase, onBack }) {
-  const [session, setSession] = useState(null);
+  const [sessionUserId, setSessionUserId] = useState(null);
+  const sessionRef = useRef(null);
   const [allowed, setAllowed] = useState(false);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,34 +32,45 @@ export default function AdminPanel({ supabase, onBack }) {
   const [variations, setVariations] = useState({ en: "", hi: "", hinglish: "" });
   const [references, setReferences] = useState([{ book_name: "", chapter_number: "1", verse_start: "1", verse_end: "1", reference_role: "key", explanation: "" }]);
 
+  // Keep the newest access token without treating routine token refreshes as a new login.
+  // Supabase emits TOKEN_REFRESHED when a browser tab becomes active again; that must not
+  // cause the Admin screen to discard its loaded data and show the full loading state.
   useEffect(() => {
     let active = true;
-    supabase?.auth.getSession().then(({ data }) => {
-      if (active) setSession(data.session || null);
-    });
-    const { data: sub } = supabase?.auth.onAuthStateChange((_event, next) => {
-      if (active) setSession(next || null);
-    }) || { data: { subscription: null } };
+    const applySession = next => {
+      if (!active) return;
+      const previousUserId = sessionRef.current?.user?.id || null;
+      sessionRef.current = next || null;
+      const nextUserId = next?.user?.id || null;
+      if (previousUserId !== nextUserId) setSessionUserId(nextUserId);
+    };
+    supabase?.auth.getSession().then(({ data }) => applySession(data.session || null));
+    const { data: sub } = supabase?.auth.onAuthStateChange((_event, next) => applySession(next)) || { data: { subscription: null } };
     return () => { active = false; sub?.subscription?.unsubscribe(); };
   }, [supabase]);
 
   const request = useCallback(async (path, options = {}) => {
-    if (!session?.access_token) throw new Error("Please sign in with your administrator account.");
+    const accessToken = sessionRef.current?.access_token;
+    if (!accessToken) throw new Error("Please sign in with your administrator account.");
     const response = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${session.access_token}`,
+        Authorization: `Bearer ${accessToken}`,
         ...(options.headers || {})
       }
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
     return payload;
-  }, [session]);
+  }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true); setError("");
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!sessionRef.current?.access_token) {
+      setLoading(false); setAllowed(false); setEntries([]); return;
+    }
+    if (!silent) setLoading(true);
+    setError("");
     try {
       await request("/api/admin/me");
       setAllowed(true);
@@ -66,10 +78,14 @@ export default function AdminPanel({ supabase, onBack }) {
     } catch (e) {
       setAllowed(false);
       setError(e.message);
-    } finally { setLoading(false); }
+    } finally { if (!silent) setLoading(false); }
   }, [request]);
 
-  useEffect(() => { if (session) load(); else { setLoading(false); setAllowed(false); } }, [session, load]);
+  // Run the access check only when the signed-in account changes, not on token refresh.
+  useEffect(() => {
+    if (sessionUserId) load();
+    else { setLoading(false); setAllowed(false); setEntries([]); }
+  }, [sessionUserId, load]);
 
   const filtered = useMemo(() => entries.filter(entry => {
     const matchesStatus = statusFilter === "all" || entry.status === statusFilter;
@@ -158,7 +174,7 @@ export default function AdminPanel({ supabase, onBack }) {
     ...old, [key]: { ...old[key], [field]: value }
   }));
 
-  if (!session) return <section className="page narrow-page wwl-admin">
+  if (!sessionUserId) return <section className="page narrow-page wwl-admin">
     <button className="text-button" onClick={onBack}>← Back</button>
     <div className="admin-card"><ShieldCheck size={30}/><h1>Knowledge Admin</h1>
       <p>Please sign in with your administrator account first.</p>
