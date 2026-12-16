@@ -31,6 +31,25 @@ function requireLocalPreview(req, res, next) {
   next();
 }
 
+function describeSupabaseDiagnosticError(error) {
+  if (!error) return { receivedError: false, value: "No error object was returned." };
+
+  // Supabase/PostgREST errors normally expose these fields. Keep this allow-list
+  // so credentials, request headers, and tokens can never enter the logs.
+  const details = {};
+  for (const key of ["name", "message", "code", "details", "hint", "status", "statusCode"]) {
+    const value = error?.[key];
+    if (value !== undefined && value !== null && value !== "") details[key] = String(value);
+  }
+
+  if (Object.keys(details).length === 0) {
+    details.type = typeof error;
+    details.keys = Object.keys(Object(error)).slice(0, 20);
+    details.value = String(error);
+  }
+  return details;
+}
+
 app.get("/api/health", async (_req, res) => {
   const health = {
     ok: true,
@@ -46,20 +65,26 @@ app.get("/api/health", async (_req, res) => {
   }
 
   try {
-    // Use a minimal server-side read. Never return credentials or raw provider errors.
-    const { error } = await companionSupabase
+    // Minimal server-side read. Detailed diagnostics stay in Render logs only.
+    const result = await companionSupabase
       .from("companion_knowledge_entries")
       .select("id", { count: "exact", head: true })
       .limit(1);
 
-    if (error) {
-      console.error("Companion knowledge health check failed:", error.message);
+    if (result?.error) {
+      console.error(
+        "Companion knowledge health check failed:",
+        JSON.stringify(describeSupabaseDiagnosticError(result.error))
+      );
       health.knowledgeDatabase = "error";
     } else {
       health.knowledgeDatabase = "connected";
     }
   } catch (error) {
-    console.error("Companion knowledge health check failed:", error?.message || error);
+    console.error(
+      "Companion knowledge health check threw:",
+      JSON.stringify(describeSupabaseDiagnosticError(error))
+    );
     health.knowledgeDatabase = "error";
   }
 
