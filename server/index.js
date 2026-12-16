@@ -662,102 +662,139 @@ function normalizeKnowledgePhrase(value) {
 }
 
 const KNOWLEDGE_STOP_WORDS = new Set([
-  "the","and","for","with","that","this","what","does","about","from","your","you","are","how","can","could","would","should","tell","please","bible","say","mean","मेरे","मुझे","क्या","कैसे","और","है","हैं","का","की","के","बताओ","बताइए"
+  "the","and","for","with","that","this","what","does","about","from","your","you","are","how","can","could","would","should","tell","please","bible","say","mean","is","a","an","in","of","to","my","i","me","it","do","we","be","on","at","as","by","or","when","where","why",
+  "explain","simple","simply","words","word","meaning","understand","understanding",
+  "मेरे","मुझे","क्या","कैसे","और","है","हैं","का","की","के","बताओ","बताइए","समझाओ","समझाइए","सरल","शब्दों","में","मेरा","मैं","को","से","पर","क्यों","हो","हूँ","हैं",
+  "kya","kaise","aur","hai","hain","ka","ki","ke","ko","mein","me","se","par","mujhe","mera","meri","main","samjhao","samjhaiye","batao","bataye","kyun","simple","shabdon","mein"
 ]);
 
+function knowledgeTokens(value) {
+  return [...new Set(normalizeKnowledgePhrase(value).split(" ")
+    .filter(token => token.length > 1 && !KNOWLEDGE_STOP_WORDS.has(token)))];
+}
+
 function scoreKnowledgeEntry(entry, phrase, languageCode) {
-  const normalized = normalizeKnowledgePhrase(phrase);
-  if (!normalized) return 0;
+  const input = knowledgeTokens(phrase);
+  if (!input.length) return 0;
 
-  const candidates = [entry.canonical_question, ...(entry.variations || [])
-    .filter(v => v.language_code === languageCode).map(v => v.normalized_phrase || v.phrase)];
-
-  const meaningfulTokens = value => [...new Set(
-    normalizeKnowledgePhrase(value).split(" ")
-      .filter(token => token.length > 1 && !KNOWLEDGE_STOP_WORDS.has(token))
-  )];
-
-  const inputTokens = meaningfulTokens(normalized);
-  if (!inputTokens.length) return 0;
+  const candidates = [
+    entry.canonical_question,
+    ...(entry.variations || [])
+      .filter(v => v.language_code === languageCode)
+      .map(v => v.normalized_phrase || v.phrase)
+  ];
 
   let best = 0;
   for (const candidate of candidates) {
-    const value = normalizeKnowledgePhrase(candidate);
-    if (!value) continue;
+    const candidateTokens = knowledgeTokens(candidate);
+    if (!candidateTokens.length) continue;
 
-    // Exact canonical/alternative phrase matches are the strongest signal.
-    if (normalized === value) {
-      best = 1;
+    const inputText = input.join(" ");
+    const candidateText = candidateTokens.join(" ");
+    if (inputText === candidateText) {
+      best = Math.max(best, 1);
       continue;
     }
 
-    const candidateTokens = meaningfulTokens(value);
-    if (!candidateTokens.length) continue;
-
-    // Do not let one shared topic word (for example, "faith") match
-    // every question about that topic. Use Jaccard similarity instead
-    // of dividing by the smaller token set.
-    const inputSet = new Set(inputTokens);
+    const inputSet = new Set(input);
     const candidateSet = new Set(candidateTokens);
     const intersection = candidateTokens.filter(token => inputSet.has(token)).length;
-    const union = new Set([...inputTokens, ...candidateTokens]).size;
+    const union = new Set([...input, ...candidateTokens]).size;
     const jaccard = union ? intersection / union : 0;
 
-    // Containment is useful for longer user phrasing, but only when the
-    // candidate contains at least two meaningful words.
-    const containment = candidateTokens.length >= 2 &&
-      (normalized.includes(value) || value.includes(normalized)) ? 0.9 : 0;
-
-    best = Math.max(best, jaccard * 0.9, containment);
+    // A single shared topic word must not make a broad topic definition
+    // answer a different question about that topic.
+    best = Math.max(best, jaccard);
   }
   return best;
 }
 
-// Only pronoun-based or context-dependent questions should inherit the
-// previous topic. Standalone questions beginning with "how" or "why"
-// must be matched on their own.
-const FOLLOW_UP_PATTERN = /^(what about (?:this|that|it)|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: about (?:this|that|it))?(?: next)?|what now(?: about (?:this|that|it))?|explain (?:that|this|it)|tell me more about (?:that|this|it)|can you explain (?:that|this|it)|why is that|how does that apply|does that mean|is that right|और इसके बारे में|इसका क्या मतलब|फिर क्या|अब क्या|iske baare mein|iska matlab|aur batao|thoda aur)(?:\b|$)/i;
+const SIMPLE_EXPLANATION_PATTERN =
+  /\b(in simple words|explain simply|explain .* simply|simple explanation|in easy words|easy explanation|make it simple|simpler|simple language)\b|सरल शब्दों में|आसान भाषा में|simple words mein|aasaan shabdon mein/i;
+
+const FOLLOW_UP_PATTERN =
+  /^(what about (?:this|that|it)|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: about (?:this|that|it))?(?: next)?|what now(?: about (?:this|that|it))?|explain (?:that|this|it)|tell me more about (?:that|this|it)|can you explain (?:that|this|it)|why is that|how does that apply|does that mean|is that right|और इसके बारे में|इसका क्या मतलब|फिर क्या|अब क्या|iske baare mein|iska matlab|aur batao|thoda aur)(?:\b|$)/i;
 
 async function buildDatabaseKnowledgeReply(message, language, history = []) {
   const languageCode = language === "hi" ? "hi" : language === "both" ? "hinglish" : "en";
   const entries = await loadPublishedCompanionKnowledge();
   if (!entries?.length) return null;
+
   const current = normalizeKnowledgePhrase(message);
-  let ranked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, current, languageCode) }))
-    .sort((a, b) => b.score - a.score);
-  let selected = ranked[0]?.score >= 0.52 ? ranked[0].entry : null;
   const isFollowUp = FOLLOW_UP_PATTERN.test(current);
+  const simpleRequest = SIMPLE_EXPLANATION_PATTERN.test(current);
+
+  let ranked = entries.map(entry => ({
+    entry,
+    score: scoreKnowledgeEntry(entry, current, languageCode)
+  })).sort((a, b) => b.score - a.score);
+
+  // Require a meaningful match. Never select an entry just because it
+  // shares one broad topic word with the user's question.
+  let selected = ranked[0]?.score >= 0.62 ? ranked[0].entry : null;
+
   if (!selected && isFollowUp) {
     const previousUsers = [...(Array.isArray(history) ? history : [])].reverse()
       .filter(item => item?.role === "user" && typeof item.content === "string");
     for (const previous of previousUsers) {
       const priorPhrase = normalizeKnowledgePhrase(previous.content);
-      if (!priorPhrase || priorPhrase === current) continue;
-      const priorRanked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, priorPhrase, languageCode) }))
-        .sort((a, b) => b.score - a.score);
-      if (priorRanked[0]?.score >= 0.52) {
+      if (!priorPhrase || priorPhrase === current || FOLLOW_UP_PATTERN.test(priorPhrase)) continue;
+      const priorRanked = entries.map(entry => ({
+        entry,
+        score: scoreKnowledgeEntry(entry, priorPhrase, languageCode)
+      })).sort((a, b) => b.score - a.score);
+      if (priorRanked[0]?.score >= 0.62) {
         selected = priorRanked[0].entry;
         break;
       }
     }
   }
+
   if (!selected) return null;
+
   const localized = selected.content?.[languageCode];
   if (!localized?.answer) return null;
+
   const refs = (selected.scriptureRefs || []).map(ref => {
     const book = ref.bible_books?.name_en;
     if (!book) return null;
-    const range = ref.verse_start === ref.verse_end ? `${ref.verse_start}` : `${ref.verse_start}–${ref.verse_end}`;
+    const range = ref.verse_start === ref.verse_end
+      ? `${ref.verse_start}`
+      : `${ref.verse_start}–${ref.verse_end}`;
     return `${book} ${ref.chapter_number}:${range}`;
   }).filter(Boolean);
+
   const opening = isFollowUp
-    ? language === "hi" ? "हाँ, इसे थोड़ा और समझते हैं।" : language === "both" ? "Haan, ise thoda aur samajhte hain." : "Let's explore that a little further."
+    ? language === "hi" ? "हाँ, इसे थोड़ा और समझते हैं।"
+      : language === "both" ? "Haan, ise thoda aur samajhte hain."
+      : "Let's explore that a little further."
     : "";
-  const answer = localized.answer.trim();
-  const reply = [opening, localized.title?.trim(), answer,
-    refs.length ? (language === "hi" ? `बाइबल में पढ़ें: ${refs.join(", ")}` : language === "both" ? `Bible mein padhein: ${refs.join(", ")}` : `Read in the Bible: ${refs.join(", ")}`) : "",
-    localized.follow_up_question?.trim()].filter(Boolean).join("\n\n");
-  return { reply, references: refs, intent: selected.intent_key, knowledgeSource: "published_database" };
+
+  // The short-answer field is curated in Knowledge Admin. Use it for
+  // explicit simple-language requests; otherwise return the full answer.
+  const selectedAnswer = simpleRequest && localized.short_answer?.trim()
+    ? localized.short_answer.trim()
+    : localized.answer.trim();
+
+  const reply = [
+    opening,
+    localized.title?.trim(),
+    selectedAnswer,
+    refs.length
+      ? language === "hi" ? `बाइबल में पढ़ें: ${refs.join(", ")}`
+        : language === "both" ? `Bible mein padhein: ${refs.join(", ")}`
+        : `Read in the Bible: ${refs.join(", ")}`
+      : "",
+    localized.follow_up_question?.trim()
+  ].filter(Boolean).join("\n\n");
+
+  return {
+    reply,
+    references: refs,
+    intent: selected.intent_key,
+    knowledgeSource: "published_database",
+    responseStyle: simpleRequest && localized.short_answer?.trim() ? "short" : "full"
+  };
 }
 
 app.post("/api/chat", async (req, res) => {
