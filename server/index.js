@@ -11,10 +11,13 @@ app.use(express.json({limit:"40kb"}));
 const port=process.env.PORT||8787;
 const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const supabaseSecret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-const previewEnabled = process.env.NODE_ENV !== "production" && process.env.WWL_ENABLE_LOCAL_BIBLE_PREVIEW === "true";
-const adminSupabase = previewEnabled && supabaseUrl && supabaseSecret
+// Server-only client for published companion knowledge and protected admin work.
+// Never expose this credential through a VITE_ variable or to the browser.
+const companionSupabase = supabaseUrl && supabaseSecret
   ? createClient(supabaseUrl, supabaseSecret, { auth: { persistSession: false, autoRefreshToken: false } })
   : null;
+const previewEnabled = process.env.NODE_ENV !== "production" && process.env.WWL_ENABLE_LOCAL_BIBLE_PREVIEW === "true";
+const adminSupabase = previewEnabled ? companionSupabase : null;
 
 function isLocalPreviewRequest(req) {
   const host = String(req.headers.host || "").split(":")[0].toLowerCase();
@@ -336,16 +339,179 @@ function buildLocalReply(message, language, profile = {}, history = []) {
   return { reply: unknown[lang], references: [], intent: "clarify" };
 }
 
-app.post("/api/chat", (req, res) => {
+// Published knowledge is data, not application code. Cache it briefly so
+// editors can publish updates without requiring a Render redeployment.
+let companionKnowledgeCache = { expiresAt: 0, value: null };
+let companionKnowledgeLoad = null;
+const KNOWLEDGE_CACHE_MS = 60 * 1000;
+
+async function fetchAllRows(table, select, filters = []) {
+  const pageSize = 500;
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    let query = companionSupabase.from(table).select(select);
+    for (const [method, column, value] of filters) query = query[method](column, value);
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function loadPublishedCompanionKnowledge() {
+  if (!companionSupabase) return null;
+  if (companionKnowledgeCache.value && companionKnowledgeCache.expiresAt > Date.now()) {
+    return companionKnowledgeCache.value;
+  }
+  if (companionKnowledgeLoad) return companionKnowledgeLoad;
+  companionKnowledgeLoad = (async () => {
+    const entries = await fetchAllRows("companion_knowledge_entries",
+      "id,slug,topic_slug,entry_type,canonical_question,intent_key,status", [["eq", "status", "published"]]);
+    if (!entries.length) return [];
+    const ids = entries.map(row => row.id);
+    const contents = [];
+    const variations = [];
+    const scriptureRefs = [];
+    // Keep PostgREST URL sizes bounded while supporting a growing knowledge base.
+    for (let offset = 0; offset < ids.length; offset += 250) {
+      const idBatch = ids.slice(offset, offset + 250);
+      const [contentRows, variationRows, referenceRows] = await Promise.all([
+        fetchAllRows("companion_knowledge_content", "entry_id,language_code,title,answer,short_answer,follow_up_question", [["in", "entry_id", idBatch]]),
+        fetchAllRows("companion_knowledge_variations", "entry_id,language_code,phrase,normalized_phrase", [["in", "entry_id", idBatch]]),
+        fetchAllRows("companion_knowledge_scripture_refs", "entry_id,chapter_number,verse_start,verse_end,reference_role,explanation,sort_order,bible_books(name_en)", [["in", "entry_id", idBatch]])
+      ]);
+      contents.push(...contentRows);
+      variations.push(...variationRows);
+      scriptureRefs.push(...referenceRows);
+    }
+    const contentByEntry = new Map();
+    for (const row of contents) {
+      if (!contentByEntry.has(row.entry_id)) contentByEntry.set(row.entry_id, {});
+      contentByEntry.get(row.entry_id)[row.language_code] = row;
+    }
+    const variationsByEntry = new Map();
+    for (const row of variations) {
+      if (!variationsByEntry.has(row.entry_id)) variationsByEntry.set(row.entry_id, []);
+      variationsByEntry.get(row.entry_id).push(row);
+    }
+    const refsByEntry = new Map();
+    for (const row of scriptureRefs) {
+      if (!refsByEntry.has(row.entry_id)) refsByEntry.set(row.entry_id, []);
+      refsByEntry.get(row.entry_id).push(row);
+    }
+    return entries.map(entry => ({
+      ...entry,
+      content: contentByEntry.get(entry.id) || {},
+      variations: variationsByEntry.get(entry.id) || [],
+      scriptureRefs: (refsByEntry.get(entry.id) || []).sort((a, b) => a.sort_order - b.sort_order)
+    }));
+  })();
+  try {
+    const value = await companionKnowledgeLoad;
+    companionKnowledgeCache = { value, expiresAt: Date.now() + KNOWLEDGE_CACHE_MS };
+    return value;
+  } finally {
+    companionKnowledgeLoad = null;
+  }
+}
+
+function normalizeKnowledgePhrase(value) {
+  return String(value || "").toLowerCase().normalize("NFKC")
+    .replace(/^\s*\d{1,2}[.)、:-]\s*/, "")
+    .replace(/[’']/g, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+const KNOWLEDGE_STOP_WORDS = new Set([
+  "the","and","for","with","that","this","what","does","about","from","your","you","are","how","can","could","would","should","tell","please","bible","say","mean","मेरे","मुझे","क्या","कैसे","और","है","हैं","का","की","के","बताओ","बताइए"
+]);
+
+function scoreKnowledgeEntry(entry, phrase, languageCode) {
+  const normalized = normalizeKnowledgePhrase(phrase);
+  if (!normalized) return 0;
+  const candidates = [entry.canonical_question, ...(entry.variations || [])
+    .filter(v => v.language_code === languageCode).map(v => v.normalized_phrase || v.phrase)];
+  let best = 0;
+  const inputTokens = new Set(normalized.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t)));
+  for (const candidate of candidates) {
+    const value = normalizeKnowledgePhrase(candidate);
+    if (!value) continue;
+    if (normalized === value) best = Math.max(best, 1);
+    else if (normalized.includes(value) || value.includes(normalized)) best = Math.max(best, 0.88);
+    const tokens = value.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t));
+    if (tokens.length && inputTokens.size) {
+      const overlap = tokens.filter(t => inputTokens.has(t)).length / Math.max(1, Math.min(tokens.length, inputTokens.size));
+      best = Math.max(best, overlap * 0.78);
+    }
+  }
+  return best;
+}
+
+const FOLLOW_UP_PATTERN = /^(why|how|what about|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: next)?|what now|explain|tell me more|can you explain|and then|example|is that|does that mean|how does that apply|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|इस बारे में|इसका क्या मतलब|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i;
+
+async function buildDatabaseKnowledgeReply(message, language, history = []) {
+  const languageCode = language === "hi" ? "hi" : language === "both" ? "hinglish" : "en";
+  const entries = await loadPublishedCompanionKnowledge();
+  if (!entries?.length) return null;
+  const current = normalizeKnowledgePhrase(message);
+  let ranked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, current, languageCode) }))
+    .sort((a, b) => b.score - a.score);
+  let selected = ranked[0]?.score >= 0.52 ? ranked[0].entry : null;
+  const isFollowUp = FOLLOW_UP_PATTERN.test(current) || current.split(" ").length < 5;
+  if (!selected && isFollowUp) {
+    const previousUsers = [...(Array.isArray(history) ? history : [])].reverse()
+      .filter(item => item?.role === "user" && typeof item.content === "string");
+    for (const previous of previousUsers) {
+      const priorPhrase = normalizeKnowledgePhrase(previous.content);
+      if (!priorPhrase || priorPhrase === current) continue;
+      const priorRanked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, priorPhrase, languageCode) }))
+        .sort((a, b) => b.score - a.score);
+      if (priorRanked[0]?.score >= 0.52) {
+        selected = priorRanked[0].entry;
+        break;
+      }
+    }
+  }
+  if (!selected) return null;
+  const localized = selected.content?.[languageCode];
+  if (!localized?.answer) return null;
+  const refs = (selected.scriptureRefs || []).map(ref => {
+    const book = ref.bible_books?.name_en;
+    if (!book) return null;
+    const range = ref.verse_start === ref.verse_end ? `${ref.verse_start}` : `${ref.verse_start}–${ref.verse_end}`;
+    return `${book} ${ref.chapter_number}:${range}`;
+  }).filter(Boolean);
+  const opening = isFollowUp
+    ? language === "hi" ? "हाँ, इसे थोड़ा और समझते हैं।" : language === "both" ? "Haan, ise thoda aur samajhte hain." : "Let's explore that a little further."
+    : "";
+  const answer = localized.answer.trim();
+  const reply = [opening, localized.title?.trim(), answer,
+    refs.length ? (language === "hi" ? `बाइबल में पढ़ें: ${refs.join(", ")}` : language === "both" ? `Bible mein padhein: ${refs.join(", ")}` : `Read in the Bible: ${refs.join(", ")}`) : "",
+    localized.follow_up_question?.trim()].filter(Boolean).join("\n\n");
+  return { reply, references: refs, intent: selected.intent_key, knowledgeSource: "published_database" };
+}
+
+app.post("/api/chat", async (req, res) => {
   const { message, language = "en", profile = {}, history = [] } = req.body || {};
   if (typeof message !== "string" || !message.trim() || message.length > 8000) {
     return res.status(400).json({ error: "A message between 1 and 8000 characters is required." });
   }
   try {
-    const result = buildLocalReply(message.trim(), language, profile, history);
+    let result = null;
+    if (companionSupabase) {
+      try {
+        result = await buildDatabaseKnowledgeReply(message.trim(), language, history);
+      } catch (knowledgeError) {
+        // A temporary knowledge-store issue must not take down the existing companion.
+        console.error("Published companion knowledge lookup failed:", knowledgeError?.message || knowledgeError);
+      }
+    }
+    if (!result) result = buildLocalReply(message.trim(), language, profile, history);
     return res.set("Cache-Control", "no-store").json(result);
   } catch (error) {
-    console.error("Local Bible companion failed:", error?.message || error);
+    console.error("Bible companion failed:", error?.message || error);
     return res.status(500).json({ error: "The Bible companion could not prepare a response. Please try again." });
   }
 });
