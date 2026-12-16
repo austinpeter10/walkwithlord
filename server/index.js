@@ -668,25 +668,55 @@ const KNOWLEDGE_STOP_WORDS = new Set([
 function scoreKnowledgeEntry(entry, phrase, languageCode) {
   const normalized = normalizeKnowledgePhrase(phrase);
   if (!normalized) return 0;
+
   const candidates = [entry.canonical_question, ...(entry.variations || [])
     .filter(v => v.language_code === languageCode).map(v => v.normalized_phrase || v.phrase)];
+
+  const meaningfulTokens = value => [...new Set(
+    normalizeKnowledgePhrase(value).split(" ")
+      .filter(token => token.length > 1 && !KNOWLEDGE_STOP_WORDS.has(token))
+  )];
+
+  const inputTokens = meaningfulTokens(normalized);
+  if (!inputTokens.length) return 0;
+
   let best = 0;
-  const inputTokens = new Set(normalized.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t)));
   for (const candidate of candidates) {
     const value = normalizeKnowledgePhrase(candidate);
     if (!value) continue;
-    if (normalized === value) best = Math.max(best, 1);
-    else if (normalized.includes(value) || value.includes(normalized)) best = Math.max(best, 0.88);
-    const tokens = value.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t));
-    if (tokens.length && inputTokens.size) {
-      const overlap = tokens.filter(t => inputTokens.has(t)).length / Math.max(1, Math.min(tokens.length, inputTokens.size));
-      best = Math.max(best, overlap * 0.78);
+
+    // Exact canonical/alternative phrase matches are the strongest signal.
+    if (normalized === value) {
+      best = 1;
+      continue;
     }
+
+    const candidateTokens = meaningfulTokens(value);
+    if (!candidateTokens.length) continue;
+
+    // Do not let one shared topic word (for example, "faith") match
+    // every question about that topic. Use Jaccard similarity instead
+    // of dividing by the smaller token set.
+    const inputSet = new Set(inputTokens);
+    const candidateSet = new Set(candidateTokens);
+    const intersection = candidateTokens.filter(token => inputSet.has(token)).length;
+    const union = new Set([...inputTokens, ...candidateTokens]).size;
+    const jaccard = union ? intersection / union : 0;
+
+    // Containment is useful for longer user phrasing, but only when the
+    // candidate contains at least two meaningful words.
+    const containment = candidateTokens.length >= 2 &&
+      (normalized.includes(value) || value.includes(normalized)) ? 0.9 : 0;
+
+    best = Math.max(best, jaccard * 0.9, containment);
   }
   return best;
 }
 
-const FOLLOW_UP_PATTERN = /^(why|how|what about|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: next)?|what now|explain|tell me more|can you explain|and then|example|is that|does that mean|how does that apply|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|इस बारे में|इसका क्या मतलब|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i;
+// Only pronoun-based or context-dependent questions should inherit the
+// previous topic. Standalone questions beginning with "how" or "why"
+// must be matched on their own.
+const FOLLOW_UP_PATTERN = /^(what about (?:this|that|it)|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: about (?:this|that|it))?(?: next)?|what now(?: about (?:this|that|it))?|explain (?:that|this|it)|tell me more about (?:that|this|it)|can you explain (?:that|this|it)|why is that|how does that apply|does that mean|is that right|और इसके बारे में|इसका क्या मतलब|फिर क्या|अब क्या|iske baare mein|iska matlab|aur batao|thoda aur)(?:\b|$)/i;
 
 async function buildDatabaseKnowledgeReply(message, language, history = []) {
   const languageCode = language === "hi" ? "hi" : language === "both" ? "hinglish" : "en";
@@ -696,7 +726,7 @@ async function buildDatabaseKnowledgeReply(message, language, history = []) {
   let ranked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, current, languageCode) }))
     .sort((a, b) => b.score - a.score);
   let selected = ranked[0]?.score >= 0.52 ? ranked[0].entry : null;
-  const isFollowUp = FOLLOW_UP_PATTERN.test(current) || current.split(" ").length < 5;
+  const isFollowUp = FOLLOW_UP_PATTERN.test(current);
   if (!selected && isFollowUp) {
     const previousUsers = [...(Array.isArray(history) ? history : [])].reverse()
       .filter(item => item?.role === "user" && typeof item.content === "string");
