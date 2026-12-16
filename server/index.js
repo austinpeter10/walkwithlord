@@ -31,23 +31,30 @@ function requireLocalPreview(req, res, next) {
   next();
 }
 
-function describeSupabaseDiagnosticError(error) {
-  if (!error) return { receivedError: false, value: "No error object was returned." };
-
-  // Supabase/PostgREST errors normally expose these fields. Keep this allow-list
-  // so credentials, request headers, and tokens can never enter the logs.
-  const details = {};
-  for (const key of ["name", "message", "code", "details", "hint", "status", "statusCode"]) {
-    const value = error?.[key];
-    if (value !== undefined && value !== null && value !== "") details[key] = String(value);
+function safeDiagnosticValue(value, depth = 0) {
+  if (value === null || value === undefined) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return value;
   }
-
-  if (Object.keys(details).length === 0) {
-    details.type = typeof error;
-    details.keys = Object.keys(Object(error)).slice(0, 20);
-    details.value = String(error);
+  if (depth >= 3) return `[nested ${typeof value}]`;
+  if (Array.isArray(value)) {
+    return value.slice(0, 10).map((item) => safeDiagnosticValue(item, depth + 1));
   }
-  return details;
+  if (typeof value === "object") {
+    const output = {};
+    // Explicit allow-list: never inspect/log request headers, URLs, tokens or config.
+    for (const key of ["name", "message", "code", "details", "hint", "status", "statusCode", "cause"]) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) {
+        output[key] = safeDiagnosticValue(value[key], depth + 1);
+      }
+    }
+    if (!Object.keys(output).length) {
+      output.type = "object";
+      output.keys = Object.keys(value).slice(0, 15);
+    }
+    return output;
+  }
+  return String(value);
 }
 
 app.get("/api/health", async (_req, res) => {
@@ -65,7 +72,6 @@ app.get("/api/health", async (_req, res) => {
   }
 
   try {
-    // Minimal server-side read. Detailed diagnostics stay in Render logs only.
     const result = await companionSupabase
       .from("companion_knowledge_entries")
       .select("id", { count: "exact", head: true })
@@ -74,7 +80,7 @@ app.get("/api/health", async (_req, res) => {
     if (result?.error) {
       console.error(
         "Companion knowledge health check failed:",
-        JSON.stringify(describeSupabaseDiagnosticError(result.error))
+        JSON.stringify(safeDiagnosticValue(result.error))
       );
       health.knowledgeDatabase = "error";
     } else {
@@ -83,7 +89,7 @@ app.get("/api/health", async (_req, res) => {
   } catch (error) {
     console.error(
       "Companion knowledge health check threw:",
-      JSON.stringify(describeSupabaseDiagnosticError(error))
+      JSON.stringify(safeDiagnosticValue(error))
     );
     health.knowledgeDatabase = "error";
   }
