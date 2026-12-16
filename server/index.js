@@ -583,6 +583,50 @@ app.post("/api/admin/knowledge", requireKnowledgeAdmin, async (req, res) => {
   }
 });
 
+app.patch("/api/admin/knowledge/:id", requireKnowledgeAdmin, async (req, res) => {
+  const validationError = validateKnowledgePayload(req.body);
+  if (validationError) return res.status(400).json({ error: validationError });
+  const { data: existing, error: lookupError } = await companionSupabase.from("companion_knowledge_entries")
+    .select("id,status").eq("id", req.params.id).maybeSingle();
+  if (lookupError || !existing) return res.status(404).json({ error: "Knowledge entry not found." });
+  if (existing.status === "published") return res.status(403).json({ error: "Published knowledge entries cannot be edited here. Unpublish the entry first." });
+
+  const body = req.body;
+  const nextStatus = ["draft", "review"].includes(body.status) ? body.status : "draft";
+  const tables = ["companion_knowledge_content", "companion_knowledge_variations", "companion_knowledge_scripture_refs"];
+  const previous = {};
+  try {
+    for (const table of tables) {
+      const { data, error } = await companionSupabase.from(table).select("*").eq("entry_id", existing.id);
+      if (error) throw error;
+      previous[table] = data || [];
+    }
+    for (const table of tables) {
+      const { error } = await companionSupabase.from(table).delete().eq("entry_id", existing.id);
+      if (error) throw error;
+    }
+    await saveKnowledgeChildren(existing.id, body);
+    const { data: updated, error: updateError } = await companionSupabase.from("companion_knowledge_entries")
+      .update({
+        slug: body.slug.trim().toLowerCase(), topic_slug: body.topic_slug.trim().toLowerCase(),
+        entry_type: body.entry_type || "answer", canonical_question: body.canonical_question.trim(),
+        intent_key: body.intent_key.trim(), status: nextStatus, published_at: null
+      }).eq("id", existing.id).neq("status", "published").select("id,status").maybeSingle();
+    if (updateError || !updated) throw updateError || new Error("Entry status changed while saving.");
+    companionKnowledgeCache = { expiresAt: 0, value: null };
+    return res.json({ saved: true, ...updated });
+  } catch (updateError) {
+    // Restore the previous child records if replacement fails, avoiding a partially edited entry.
+    for (const table of tables) {
+      await companionSupabase.from(table).delete().eq("entry_id", existing.id);
+      const rows = (previous[table] || []).map(({ id, created_at, updated_at, ...row }) => row);
+      if (rows.length) await companionSupabase.from(table).insert(rows);
+    }
+    console.error("Knowledge entry update failed:", JSON.stringify(safeDiagnosticValue(updateError)));
+    return res.status(400).json({ error: "Could not update the entry. The previous content has been restored; please check the fields and try again." });
+  }
+});
+
 app.patch("/api/admin/knowledge/:id/status", requireKnowledgeAdmin, async (req, res) => {
   const status = req.body?.status;
   if (!["draft", "review", "published", "archived"].includes(status)) {
@@ -662,139 +706,72 @@ function normalizeKnowledgePhrase(value) {
 }
 
 const KNOWLEDGE_STOP_WORDS = new Set([
-  "the","and","for","with","that","this","what","does","about","from","your","you","are","how","can","could","would","should","tell","please","bible","say","mean","is","a","an","in","of","to","my","i","me","it","do","we","be","on","at","as","by","or","when","where","why",
-  "explain","simple","simply","words","word","meaning","understand","understanding",
-  "मेरे","मुझे","क्या","कैसे","और","है","हैं","का","की","के","बताओ","बताइए","समझाओ","समझाइए","सरल","शब्दों","में","मेरा","मैं","को","से","पर","क्यों","हो","हूँ","हैं",
-  "kya","kaise","aur","hai","hain","ka","ki","ke","ko","mein","me","se","par","mujhe","mera","meri","main","samjhao","samjhaiye","batao","bataye","kyun","simple","shabdon","mein"
+  "the","and","for","with","that","this","what","does","about","from","your","you","are","how","can","could","would","should","tell","please","bible","say","mean","मेरे","मुझे","क्या","कैसे","और","है","हैं","का","की","के","बताओ","बताइए"
 ]);
 
-function knowledgeTokens(value) {
-  return [...new Set(normalizeKnowledgePhrase(value).split(" ")
-    .filter(token => token.length > 1 && !KNOWLEDGE_STOP_WORDS.has(token)))];
-}
-
 function scoreKnowledgeEntry(entry, phrase, languageCode) {
-  const input = knowledgeTokens(phrase);
-  if (!input.length) return 0;
-
-  const candidates = [
-    entry.canonical_question,
-    ...(entry.variations || [])
-      .filter(v => v.language_code === languageCode)
-      .map(v => v.normalized_phrase || v.phrase)
-  ];
-
+  const normalized = normalizeKnowledgePhrase(phrase);
+  if (!normalized) return 0;
+  const candidates = [entry.canonical_question, ...(entry.variations || [])
+    .filter(v => v.language_code === languageCode).map(v => v.normalized_phrase || v.phrase)];
   let best = 0;
+  const inputTokens = new Set(normalized.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t)));
   for (const candidate of candidates) {
-    const candidateTokens = knowledgeTokens(candidate);
-    if (!candidateTokens.length) continue;
-
-    const inputText = input.join(" ");
-    const candidateText = candidateTokens.join(" ");
-    if (inputText === candidateText) {
-      best = Math.max(best, 1);
-      continue;
+    const value = normalizeKnowledgePhrase(candidate);
+    if (!value) continue;
+    if (normalized === value) best = Math.max(best, 1);
+    else if (normalized.includes(value) || value.includes(normalized)) best = Math.max(best, 0.88);
+    const tokens = value.split(" ").filter(t => t.length > 1 && !KNOWLEDGE_STOP_WORDS.has(t));
+    if (tokens.length && inputTokens.size) {
+      const overlap = tokens.filter(t => inputTokens.has(t)).length / Math.max(1, Math.min(tokens.length, inputTokens.size));
+      best = Math.max(best, overlap * 0.78);
     }
-
-    const inputSet = new Set(input);
-    const candidateSet = new Set(candidateTokens);
-    const intersection = candidateTokens.filter(token => inputSet.has(token)).length;
-    const union = new Set([...input, ...candidateTokens]).size;
-    const jaccard = union ? intersection / union : 0;
-
-    // A single shared topic word must not make a broad topic definition
-    // answer a different question about that topic.
-    best = Math.max(best, jaccard);
   }
   return best;
 }
 
-const SIMPLE_EXPLANATION_PATTERN =
-  /\b(in simple words|explain simply|explain .* simply|simple explanation|in easy words|easy explanation|make it simple|simpler|simple language)\b|सरल शब्दों में|आसान भाषा में|simple words mein|aasaan shabdon mein/i;
-
-const FOLLOW_UP_PATTERN =
-  /^(what about (?:this|that|it)|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: about (?:this|that|it))?(?: next)?|what now(?: about (?:this|that|it))?|explain (?:that|this|it)|tell me more about (?:that|this|it)|can you explain (?:that|this|it)|why is that|how does that apply|does that mean|is that right|और इसके बारे में|इसका क्या मतलब|फिर क्या|अब क्या|iske baare mein|iska matlab|aur batao|thoda aur)(?:\b|$)/i;
+const FOLLOW_UP_PATTERN = /^(why|how|what about|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: next)?|what now|explain|tell me more|can you explain|and then|example|is that|does that mean|how does that apply|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|इस बारे में|इसका क्या मतलब|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i;
 
 async function buildDatabaseKnowledgeReply(message, language, history = []) {
   const languageCode = language === "hi" ? "hi" : language === "both" ? "hinglish" : "en";
   const entries = await loadPublishedCompanionKnowledge();
   if (!entries?.length) return null;
-
   const current = normalizeKnowledgePhrase(message);
-  const isFollowUp = FOLLOW_UP_PATTERN.test(current);
-  const simpleRequest = SIMPLE_EXPLANATION_PATTERN.test(current);
-
-  let ranked = entries.map(entry => ({
-    entry,
-    score: scoreKnowledgeEntry(entry, current, languageCode)
-  })).sort((a, b) => b.score - a.score);
-
-  // Require a meaningful match. Never select an entry just because it
-  // shares one broad topic word with the user's question.
-  let selected = ranked[0]?.score >= 0.62 ? ranked[0].entry : null;
-
+  let ranked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, current, languageCode) }))
+    .sort((a, b) => b.score - a.score);
+  let selected = ranked[0]?.score >= 0.52 ? ranked[0].entry : null;
+  const isFollowUp = FOLLOW_UP_PATTERN.test(current) || current.split(" ").length < 5;
   if (!selected && isFollowUp) {
     const previousUsers = [...(Array.isArray(history) ? history : [])].reverse()
       .filter(item => item?.role === "user" && typeof item.content === "string");
     for (const previous of previousUsers) {
       const priorPhrase = normalizeKnowledgePhrase(previous.content);
-      if (!priorPhrase || priorPhrase === current || FOLLOW_UP_PATTERN.test(priorPhrase)) continue;
-      const priorRanked = entries.map(entry => ({
-        entry,
-        score: scoreKnowledgeEntry(entry, priorPhrase, languageCode)
-      })).sort((a, b) => b.score - a.score);
-      if (priorRanked[0]?.score >= 0.62) {
+      if (!priorPhrase || priorPhrase === current) continue;
+      const priorRanked = entries.map(entry => ({ entry, score: scoreKnowledgeEntry(entry, priorPhrase, languageCode) }))
+        .sort((a, b) => b.score - a.score);
+      if (priorRanked[0]?.score >= 0.52) {
         selected = priorRanked[0].entry;
         break;
       }
     }
   }
-
   if (!selected) return null;
-
   const localized = selected.content?.[languageCode];
   if (!localized?.answer) return null;
-
   const refs = (selected.scriptureRefs || []).map(ref => {
     const book = ref.bible_books?.name_en;
     if (!book) return null;
-    const range = ref.verse_start === ref.verse_end
-      ? `${ref.verse_start}`
-      : `${ref.verse_start}–${ref.verse_end}`;
+    const range = ref.verse_start === ref.verse_end ? `${ref.verse_start}` : `${ref.verse_start}–${ref.verse_end}`;
     return `${book} ${ref.chapter_number}:${range}`;
   }).filter(Boolean);
-
   const opening = isFollowUp
-    ? language === "hi" ? "हाँ, इसे थोड़ा और समझते हैं।"
-      : language === "both" ? "Haan, ise thoda aur samajhte hain."
-      : "Let's explore that a little further."
+    ? language === "hi" ? "हाँ, इसे थोड़ा और समझते हैं।" : language === "both" ? "Haan, ise thoda aur samajhte hain." : "Let's explore that a little further."
     : "";
-
-  // The short-answer field is curated in Knowledge Admin. Use it for
-  // explicit simple-language requests; otherwise return the full answer.
-  const selectedAnswer = simpleRequest && localized.short_answer?.trim()
-    ? localized.short_answer.trim()
-    : localized.answer.trim();
-
-  const reply = [
-    opening,
-    localized.title?.trim(),
-    selectedAnswer,
-    refs.length
-      ? language === "hi" ? `बाइबल में पढ़ें: ${refs.join(", ")}`
-        : language === "both" ? `Bible mein padhein: ${refs.join(", ")}`
-        : `Read in the Bible: ${refs.join(", ")}`
-      : "",
-    localized.follow_up_question?.trim()
-  ].filter(Boolean).join("\n\n");
-
-  return {
-    reply,
-    references: refs,
-    intent: selected.intent_key,
-    knowledgeSource: "published_database",
-    responseStyle: simpleRequest && localized.short_answer?.trim() ? "short" : "full"
-  };
+  const answer = localized.answer.trim();
+  const reply = [opening, localized.title?.trim(), answer,
+    refs.length ? (language === "hi" ? `बाइबल में पढ़ें: ${refs.join(", ")}` : language === "both" ? `Bible mein padhein: ${refs.join(", ")}` : `Read in the Bible: ${refs.join(", ")}`) : "",
+    localized.follow_up_question?.trim()].filter(Boolean).join("\n\n");
+  return { reply, references: refs, intent: selected.intent_key, knowledgeSource: "published_database" };
 }
 
 app.post("/api/chat", async (req, res) => {

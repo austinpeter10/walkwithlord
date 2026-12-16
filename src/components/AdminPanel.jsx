@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Plus, RefreshCw, Search, ShieldCheck, Send, FileEdit, CheckCircle2, AlertCircle } from "lucide-react";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
@@ -8,10 +8,8 @@ const emptyContent = () => ({
   hinglish: { language_code: "hinglish", title: "", answer: "", short_answer: "", follow_up_question: "" }
 });
 
-export default function AdminPanel({ supabase, onBack, active = true }) {
+export default function AdminPanel({ supabase, onBack }) {
   const [session, setSession] = useState(null);
-  const [sessionReady, setSessionReady] = useState(false);
-  const hasLoadedRef = useRef(false);
   const [allowed, setAllowed] = useState(false);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,6 +19,7 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editing, setEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [slug, setSlug] = useState("");
   const [topic, setTopic] = useState("");
   const [intent, setIntent] = useState("");
@@ -35,14 +34,10 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
   useEffect(() => {
     let active = true;
     supabase?.auth.getSession().then(({ data }) => {
-      setSession(data.session || null);
-      setSessionReady(true);
-    }).catch(() => {
-      setSessionReady(true);
+      if (active) setSession(data.session || null);
     });
     const { data: sub } = supabase?.auth.onAuthStateChange((_event, next) => {
-      setSession(next || null);
-      setSessionReady(true);
+      if (active) setSession(next || null);
     }) || { data: { subscription: null } };
     return () => { active = false; sub?.subscription?.unsubscribe(); };
   }, [supabase]);
@@ -68,24 +63,13 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
       await request("/api/admin/me");
       setAllowed(true);
       setEntries(await request("/api/admin/knowledge"));
-      hasLoadedRef.current = true;
     } catch (e) {
-      hasLoadedRef.current = false;
       setAllowed(false);
       setError(e.message);
     } finally { setLoading(false); }
   }, [request]);
 
-  useEffect(() => {
-    if (!active || !sessionReady) return;
-    if (!session) {
-      setLoading(false);
-      setAllowed(false);
-      hasLoadedRef.current = false;
-      return;
-    }
-    if (!hasLoadedRef.current) load();
-  }, [active, sessionReady, session, load]);
+  useEffect(() => { if (session) load(); else { setLoading(false); setAllowed(false); } }, [session, load]);
 
   const filtered = useMemo(() => entries.filter(entry => {
     const matchesStatus = statusFilter === "all" || entry.status === statusFilter;
@@ -96,7 +80,7 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
   }), [entries, search, statusFilter]);
 
   const resetForm = () => {
-    setEditing(false); setSlug(""); setTopic(""); setIntent(""); setQuestion("");
+    setEditing(false); setEditingId(null); setSlug(""); setTopic(""); setIntent(""); setQuestion("");
     setEntryType("answer"); setStatus("draft"); setContent(emptyContent());
     setVariations({ en: "", hi: "", hinglish: "" });
     setReferences([{ book_name: "", chapter_number: "1", verse_start: "1", verse_end: "1", reference_role: "key", explanation: "" }]);
@@ -116,12 +100,49 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
           verse_end: Number(row.verse_end)
         }))
       };
-      const result = await request("/api/admin/knowledge", { method: "POST", body: JSON.stringify(payload) });
-      setNotice(publish ? "Saved and submitted for review. Publish it from the entry list after checking it." : "Draft saved successfully.");
+      const isUpdate = Boolean(editingId);
+      const result = await request(isUpdate ? `/api/admin/knowledge/${editingId}` : "/api/admin/knowledge", {
+        method: isUpdate ? "PATCH" : "POST", body: JSON.stringify(payload)
+      });
+      setNotice(isUpdate ? "Knowledge entry updated successfully." : (publish ? "Saved and submitted for review. Publish it from the entry list after checking it." : "Draft saved successfully."));
       resetForm();
       await load();
     } catch (e) { setError(e.message); }
     finally { setSaving(false); }
+  };
+
+
+  const editEntry = entry => {
+    if (!entry || entry.status === "published") return;
+    setEditingId(entry.id);
+    setSlug(entry.slug || ""); setTopic(entry.topic_slug || "");
+    setIntent(entry.intent_key || ""); setQuestion(entry.canonical_question || "");
+    setEntryType(entry.entry_type || "answer"); setStatus(entry.status || "draft");
+    const nextContent = emptyContent();
+    (entry.contents || []).forEach(row => {
+      if (nextContent[row.language_code]) nextContent[row.language_code] = {
+        language_code: row.language_code, title: row.title || "", answer: row.answer || "",
+        short_answer: row.short_answer || "", follow_up_question: row.follow_up_question || ""
+      };
+    });
+    setContent(nextContent);
+    const nextVariations = { en: "", hi: "", hinglish: "" };
+    (entry.variations || []).forEach(row => {
+      if (Object.prototype.hasOwnProperty.call(nextVariations, row.language_code)) {
+        nextVariations[row.language_code] += `${nextVariations[row.language_code] ? "\n" : ""}${row.phrase || ""}`;
+      }
+    });
+    setVariations(nextVariations);
+    setReferences((entry.scriptureRefs || []).map(row => ({
+      book_name: row.book_name || "", chapter_number: String(row.chapter_number || 1),
+      verse_start: String(row.verse_start || 1), verse_end: String(row.verse_end || 1),
+      reference_role: row.reference_role || "supporting", explanation: row.explanation || ""
+    })).length ? (entry.scriptureRefs || []).map(row => ({
+      book_name: row.book_name || "", chapter_number: String(row.chapter_number || 1),
+      verse_start: String(row.verse_start || 1), verse_end: String(row.verse_end || 1),
+      reference_role: row.reference_role || "supporting", explanation: row.explanation || ""
+    })) : [{ book_name: "", chapter_number: "1", verse_start: "1", verse_end: "1", reference_role: "key", explanation: "" }]);
+    setLanguage("en"); setError(""); setNotice(""); setEditing(true);
   };
 
   const changeStatus = async (id, nextStatus) => {
@@ -178,13 +199,14 @@ export default function AdminPanel({ supabase, onBack, active = true }) {
               <div><b>{entry.canonical_question}</b><small>{entry.topic_slug} · {entry.slug}</small></div>
               <span className={`admin-status ${entry.status}`}>{entry.status}</span>
               <div className="admin-entry-actions">
+                {entry.status!=="published" && <button className="secondary small" onClick={()=>editEntry(entry)}><FileEdit size={14}/> Edit</button>}
                 {entry.status!=="published" && <button className="secondary small" onClick={()=>changeStatus(entry.id,"published")}>Publish</button>}
                 {entry.status==="published" && <button className="secondary small" onClick={()=>changeStatus(entry.id,"draft")}>Unpublish</button>}
               </div>
             </article>)}</div>}
         </div>
         {editing && <div className="admin-card admin-editor">
-          <div className="admin-list-head"><h2><FileEdit size={18}/> New knowledge entry</h2><button className="text-button" onClick={()=>setEditing(false)}>Close</button></div>
+          <div className="admin-list-head"><h2><FileEdit size={18}/> {editingId ? "Edit knowledge entry" : "New knowledge entry"}</h2><button className="text-button" onClick={()=>setEditing(false)}>Close</button></div>
           <label>URL-friendly slug</label><input value={slug} onChange={e=>setSlug(e.target.value)} placeholder="forgiveness"/>
           <label>Topic slug</label><input value={topic} onChange={e=>setTopic(e.target.value)} placeholder="forgiveness"/>
           <label>Intent key</label><input value={intent} onChange={e=>setIntent(e.target.value)} placeholder="forgiveness_basics"/>
