@@ -31,7 +31,40 @@ function requireLocalPreview(req, res, next) {
   next();
 }
 
-app.get("/api/health",(_req,res)=>res.json({ok:true,engine:"local-bible-companion",aiConfigured:false}));
+app.get("/api/health", async (_req, res) => {
+  const health = {
+    ok: true,
+    engine: "local-bible-companion",
+    aiConfigured: false,
+    supabaseConfigured: Boolean(companionSupabase),
+    knowledgeDatabase: "not_checked"
+  };
+
+  if (!companionSupabase) {
+    health.knowledgeDatabase = "not_configured";
+    return res.set("Cache-Control", "no-store").json(health);
+  }
+
+  try {
+    // Use a minimal server-side read. Never return credentials or raw provider errors.
+    const { error } = await companionSupabase
+      .from("companion_knowledge_entries")
+      .select("id", { count: "exact", head: true })
+      .limit(1);
+
+    if (error) {
+      console.error("Companion knowledge health check failed:", error.message);
+      health.knowledgeDatabase = "error";
+    } else {
+      health.knowledgeDatabase = "connected";
+    }
+  } catch (error) {
+    console.error("Companion knowledge health check failed:", error?.message || error);
+    health.knowledgeDatabase = "error";
+  }
+
+  return res.set("Cache-Control", "no-store").json(health);
+});
 
 // Local-only preview of the imported but unpublished IRVHIN edition.
 // This route is disabled in production and requires a loopback host/origin.
