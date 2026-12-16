@@ -245,7 +245,11 @@ const knowledge = {
 
 function buildLocalReply(message, language, profile = {}, history = []) {
   const lang = ["en", "hi", "both"].includes(language) ? language : "en";
-  const text = String(message || "").toLowerCase().normalize("NFKC").trim();
+  // Normalize copied/listed prompts before intent detection (e.g. "1. Praise the Lord!").
+  const text = String(message || "").toLowerCase().normalize("NFKC").trim()
+    .replace(/^\s*\d{1,2}[.)、:-]\s*/, "")
+    .replace(/^['"“”‘’]+|['"“”‘’]+$/g, "")
+    .trim();
   const name = typeof profile?.name === "string" ? profile.name.trim().slice(0, 50) : "";
   const greet = (key) => `${name ? `${name}, ` : ""}${greetingReplies[lang][key]}`;
   const recent = Array.isArray(history) ? history.slice(-12) : [];
@@ -274,11 +278,24 @@ function buildLocalReply(message, language, profile = {}, history = []) {
   ];
   let match = intents.find(([, pattern]) => pattern.test(text));
 
-  // Short follow-ups inherit the last topic instead of being treated as a new question.
-  const followUp = /^(why|how|what about|explain|tell me more|can you explain|and then|what should i do|example|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i.test(text) || text.length < 34;
-  if (!match && followUp && lastUser) {
-    const prior = intents.find(([, pattern]) => pattern.test(lastUser.toLowerCase()));
-    if (prior) match = prior;
+  // Short and explicit follow-ups inherit the most recent recognised topic.
+  const followUp = /^(why|how|what about|what does (?:the )?bible say about (?:this|that|it)|what should i do(?: next)?|what now|explain|tell me more|can you explain|and then|example|is that|does that mean|how does that apply|और|क्यों|कैसे|समझाइए|थोड़ा और|फिर क्या|अब क्या|इस बारे में|इसका क्या मतलब|iska matlab|aur batao|thoda aur|kaise|kyun)(?:\b|$)/i.test(text)
+    || /\b(about this|about that|about it|what next|what should i do next)\??$/i.test(text)
+    || text.length < 48;
+
+  // Search backwards through recent user turns so context survives several follow-ups.
+  if (!match && followUp && recent.length) {
+    const priorUserMessages = [...recent].reverse()
+      .filter(m => m?.role === "user" && typeof m.content === "string");
+    for (const priorMessage of priorUserMessages) {
+      const priorText = priorMessage.content.toLowerCase().normalize("NFKC")
+        .replace(/^\s*\d{1,2}[.)、:-]\s*/, "");
+      const prior = intents.find(([, pattern]) => pattern.test(priorText));
+      if (prior) {
+        match = prior;
+        break;
+      }
+    }
   }
 
   if (match) {
